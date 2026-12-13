@@ -604,43 +604,49 @@
       const recoveryHash = await sha256Hex(`${normalized}:${recoveryCode}`);
 
       if (supabaseClient) {
-        const { data: existing } = await supabaseClient
-          .from("profiles")
-          .select("id")
-          .eq("normalized_code", normalized)
-          .maybeSingle();
-        if (existing) throw new Error("account_code_unavailable");
+        try {
+          const { data: existing, error: existingError } = await supabaseClient
+            .from("profiles")
+            .select("id")
+            .eq("normalized_code", normalized)
+            .maybeSingle();
+          if (!existingError && existing) throw new Error("account_code_unavailable");
+          if (existingError?.message === "account_code_unavailable") throw existingError;
 
-        const syntheticEmail = await accountCodeToSyntheticEmail(accountCode);
-        const { data, error } = await supabaseClient.auth.signUp({
-          email: syntheticEmail,
-          password,
-          options: {
-            data: {
-              account_code: accountCode.trim(),
-              normalized_code: normalized,
-              display_name: displayName.trim(),
-              role: "user"
+          const syntheticEmail = await accountCodeToSyntheticEmail(accountCode);
+          const { data, error } = await supabaseClient.auth.signUp({
+            email: syntheticEmail,
+            password,
+            options: {
+              data: {
+                account_code: accountCode.trim(),
+                normalized_code: normalized,
+                display_name: displayName.trim(),
+                role: "user"
+              }
             }
-          }
-        });
-
-        if (error) {
-          if (/already registered/i.test(error.message)) throw new Error("account_code_unavailable");
-          throw new Error(error.message || "invalid_request");
-        }
-
-        if (data?.user) {
-          const profile = buildDefaultProfile(data.user.id, accountCode, displayName, "user");
-          await supabaseClient.from("profiles").upsert(profile, { onConflict: "id" });
-          await supabaseClient.from("recovery_codes").insert({
-            user_id: data.user.id,
-            code_hash: recoveryHash,
-            expires_at: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString()
           });
-          await supabaseClient.auth.signOut();
+
+          if (error) {
+            if (/already registered/i.test(error.message)) throw new Error("account_code_unavailable");
+            throw error;
+          }
+
+          if (data?.user) {
+            const profile = buildDefaultProfile(data.user.id, accountCode, displayName, "user");
+            await supabaseClient.from("profiles").upsert(profile, { onConflict: "id" });
+            await supabaseClient.from("recovery_codes").insert({
+              user_id: data.user.id,
+              code_hash: recoveryHash,
+              expires_at: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString()
+            });
+            await supabaseClient.auth.signOut();
+            return { recoveryCode };
+          }
+        } catch (err) {
+          if (err?.message === "account_code_unavailable") throw err;
+          console.warn("Rejestracja Supabase nie powiodła się, zapisuję konto w magazynie lokalnym:", err);
         }
-        return { recoveryCode };
       }
 
       const mirror = getLocalCloudMirror();
@@ -692,16 +698,19 @@
       }
 
       if (supabaseClient) {
-        const syntheticEmail = await accountCodeToSyntheticEmail(accountCode);
-        const { data, error } = await supabaseClient.auth.signInWithPassword({
-          email: syntheticEmail,
-          password
-        });
-        if (error || !data?.user) {
-          throw new Error("invalid_credentials");
+        try {
+          const syntheticEmail = await accountCodeToSyntheticEmail(accountCode);
+          const { data, error } = await supabaseClient.auth.signInWithPassword({
+            email: syntheticEmail,
+            password
+          });
+          if (!error && data?.user) {
+            authProfile = await syncProfileFromCloud(data.user);
+            return authProfile;
+          }
+        } catch (err) {
+          console.warn("Logowanie Supabase nie powiodło się, sprawdzam magazyn lokalny:", err);
         }
-        authProfile = await syncProfileFromCloud(data.user);
-        return authProfile;
       }
 
       const mirror = getLocalCloudMirror();
@@ -724,7 +733,7 @@
       kodyVerified = false;
       sessionStorage.removeItem(CLOUD_SESSION_KEY);
       if (supabaseClient) {
-        await supabaseClient.auth.signOut();
+        try { await supabaseClient.auth.signOut(); } catch {}
       }
     }
 
@@ -732,15 +741,20 @@
       if (!authProfile) throw new Error("authentication_required");
       const updated = { ...authProfile, ...patch };
       if (supabaseClient && !["system-admin2", "system-kody"].includes(authProfile.id)) {
-        const { data, error } = await supabaseClient
-          .from("profiles")
-          .update(patch)
-          .eq("id", authProfile.id)
-          .select("*")
-          .single();
-        if (error) throw new Error(error.message || "invalid_request");
-        authProfile = data;
-        return data;
+        try {
+          const { data, error } = await supabaseClient
+            .from("profiles")
+            .update(patch)
+            .eq("id", authProfile.id)
+            .select("*")
+            .single();
+          if (!error && data) {
+            authProfile = data;
+            return data;
+          }
+        } catch (err) {
+          console.warn("Aktualizacja profilu w chmurze nie powiodła się, zapisuję lokalnie:", err);
+        }
       }
       const mirror = getLocalCloudMirror();
       if (mirror.accounts[authProfile.normalized_code]) {
@@ -772,13 +786,16 @@
       const recoveryHash = await sha256Hex(`${normalized}:${cleanRecovery}`);
 
       if (supabaseClient) {
-        const { data, error } = await supabaseClient.rpc("recover_koder_account", {
-          p_normalized_code: normalized,
-          p_recovery_hash: recoveryHash,
-          p_new_password: newPassword
-        });
-        if (error || !data?.ok) throw new Error("recovery_not_available");
-        return { ok: true };
+        try {
+          const { data, error } = await supabaseClient.rpc("recover_koder_account", {
+            p_normalized_code: normalized,
+            p_recovery_hash: recoveryHash,
+            p_new_password: newPassword
+          });
+          if (!error && data?.ok) return { ok: true };
+        } catch (err) {
+          console.warn("Odzyskiwanie konta przez RPC nie powiodło się, sprawdzam magazyn lokalny:", err);
+        }
       }
 
       const mirror = getLocalCloudMirror();
@@ -800,16 +817,22 @@
 
     async function loadPublicKoderData() {
       if (supabaseClient) {
-        const [commentsRes, likesRes, annRes] = await Promise.all([
-          supabaseClient.from("comments").select("*").order("created_at", { ascending: false }).limit(100),
-          supabaseClient.from("project_likes").select("user_id", { count: "exact", head: true }),
-          supabaseClient.from("app_settings").select("value").eq("key", "announcement").maybeSingle()
-        ]);
-        return {
-          comments: commentsRes.data || [],
-          likeCount: likesRes.count || 0,
-          announcement: annRes.data?.value || ""
-        };
+        try {
+          const [commentsRes, likesRes, annRes] = await Promise.all([
+            supabaseClient.from("comments").select("*").order("created_at", { ascending: false }).limit(100),
+            supabaseClient.from("project_likes").select("user_id", { count: "exact", head: true }),
+            supabaseClient.from("app_settings").select("value").eq("key", "announcement").maybeSingle()
+          ]);
+          if (!commentsRes.error && !likesRes.error && !annRes.error) {
+            return {
+              comments: commentsRes.data || [],
+              likeCount: likesRes.count || 0,
+              announcement: annRes.data?.value || ""
+            };
+          }
+        } catch (err) {
+          console.warn("Odczyt danych publicznych z chmury nie powiódł się, używam kopii lokalnej:", err);
+        }
       }
       const mirror = getLocalCloudMirror();
       return {
@@ -822,104 +845,108 @@
     async function callKoderFunction(_fnName, payload) {
       const action = payload?.action;
 
-      if (supabaseClient) {
-        if (action === "load") {
-          const [pub, userDataRes, likedRes, staffRes, supportRes] = await Promise.all([
-            loadPublicKoderData(),
-            supabaseClient.from("user_workspace").select("*").eq("user_id", authProfile.id).maybeSingle(),
-            supabaseClient.from("project_likes").select("user_id").eq("user_id", authProfile.id).maybeSingle(),
-            isStaff()
-              ? supabaseClient.from("staff_messages").select("*").order("created_at", { ascending: true }).limit(100)
-              : Promise.resolve({ data: [] }),
-            supabaseClient.from("support_threads").select("*, support_messages(*)").order("created_at", { ascending: true })
-          ]);
-          return {
-            ...pub,
-            liked: Boolean(likedRes.data),
-            userData: userDataRes.data || { history: [], notepad: "" },
-            staffMessages: staffRes.data || [],
-            supportThreads: supportRes.data || []
-          };
-        }
-
-        if (action === "save_user_data") {
-          const { error } = await supabaseClient.from("user_workspace").upsert({
-            user_id: authProfile.id,
-            history: payload.history || [],
-            notepad: payload.notepad || "",
-            updated_at: new Date().toISOString()
-          }, { onConflict: "user_id" });
-          if (error) throw new Error(error.message);
-          return { ok: true };
-        }
-
-        if (action === "toggle_like") {
-          const { data: existing } = await supabaseClient
-            .from("project_likes")
-            .select("user_id")
-            .eq("user_id", authProfile.id)
-            .maybeSingle();
-          if (existing) {
-            await supabaseClient.from("project_likes").delete().eq("user_id", authProfile.id);
-          } else {
-            await supabaseClient.from("project_likes").insert({ user_id: authProfile.id });
+      if (supabaseClient && !["system-admin2", "system-kody"].includes(authProfile?.id)) {
+        try {
+          if (action === "load") {
+            const [pub, userDataRes, likedRes, staffRes, supportRes] = await Promise.all([
+              loadPublicKoderData(),
+              supabaseClient.from("user_workspace").select("*").eq("user_id", authProfile.id).maybeSingle(),
+              supabaseClient.from("project_likes").select("user_id").eq("user_id", authProfile.id).maybeSingle(),
+              isStaff()
+                ? supabaseClient.from("staff_messages").select("*").order("created_at", { ascending: true }).limit(100)
+                : Promise.resolve({ data: [] }),
+              supabaseClient.from("support_threads").select("*, support_messages(*)").order("created_at", { ascending: true })
+            ]);
+            if (!userDataRes.error && !likedRes.error && !staffRes.error && !supportRes.error) {
+              return {
+                ...pub,
+                liked: Boolean(likedRes.data),
+                userData: userDataRes.data || { history: [], notepad: "" },
+                staffMessages: staffRes.data || [],
+                supportThreads: supportRes.data || []
+              };
+            }
           }
-          const { count } = await supabaseClient.from("project_likes").select("user_id", { count: "exact", head: true });
-          return { liked: !existing, likeCount: count || 0 };
-        }
 
-        if (action === "add_comment") {
-          const { data, error } = await supabaseClient.from("comments").insert({
-            user_id: authProfile.id,
-            author_name: authProfile.display_name,
-            body: payload.text
-          }).select("*").single();
-          if (error) throw new Error(error.message);
-          return { comment: data };
-        }
+          if (action === "save_user_data") {
+            const { error } = await supabaseClient.from("user_workspace").upsert({
+              user_id: authProfile.id,
+              history: payload.history || [],
+              notepad: payload.notepad || "",
+              updated_at: new Date().toISOString()
+            }, { onConflict: "user_id" });
+            if (!error) return { ok: true };
+          }
 
-        if (action === "delete_comment") {
-          const { error } = await supabaseClient.from("comments").delete().eq("id", payload.commentId);
-          if (error) throw new Error(error.message);
-          return { ok: true };
-        }
+          if (action === "toggle_like") {
+            const { data: existing, error: selErr } = await supabaseClient
+              .from("project_likes")
+              .select("user_id")
+              .eq("user_id", authProfile.id)
+              .maybeSingle();
+            if (!selErr) {
+              if (existing) {
+                await supabaseClient.from("project_likes").delete().eq("user_id", authProfile.id);
+              } else {
+                await supabaseClient.from("project_likes").insert({ user_id: authProfile.id });
+              }
+              const { count } = await supabaseClient.from("project_likes").select("user_id", { count: "exact", head: true });
+              return { liked: !existing, likeCount: count || 0 };
+            }
+          }
 
-        if (action === "create_support_thread") {
-          const { data: thread, error } = await supabaseClient.from("support_threads").insert({
-            user_id: authProfile.id
-          }).select("*").single();
-          if (error) throw new Error(error.message);
-          await supabaseClient.from("support_messages").insert({
-            thread_id: thread.id,
-            author_id: authProfile.id,
-            author_name: authProfile.display_name,
-            author_role: "user",
-            body: payload.text
-          });
-          return { ok: true };
-        }
+          if (action === "add_comment") {
+            const { data, error } = await supabaseClient.from("comments").insert({
+              user_id: authProfile.id,
+              author_name: authProfile.display_name,
+              body: payload.text
+            }).select("*").single();
+            if (!error && data) return { comment: data };
+          }
 
-        if (action === "reply_support_thread") {
-          const { error } = await supabaseClient.from("support_messages").insert({
-            thread_id: payload.threadId,
-            author_id: authProfile.id,
-            author_name: authProfile.display_name,
-            author_role: "support",
-            body: payload.text
-          });
-          if (error) throw new Error(error.message);
-          return { ok: true };
-        }
+          if (action === "delete_comment") {
+            const { error } = await supabaseClient.from("comments").delete().eq("id", payload.commentId);
+            if (!error) return { ok: true };
+          }
 
-        if (action === "send_staff_message") {
-          const { error } = await supabaseClient.from("staff_messages").insert({
-            author_id: authProfile.id,
-            author_name: authProfile.display_name,
-            author_role: authProfile.role,
-            body: payload.text
-          });
-          if (error) throw new Error(error.message);
-          return { ok: true };
+          if (action === "create_support_thread") {
+            const { data: thread, error } = await supabaseClient.from("support_threads").insert({
+              user_id: authProfile.id
+            }).select("*").single();
+            if (!error && thread) {
+              await supabaseClient.from("support_messages").insert({
+                thread_id: thread.id,
+                author_id: authProfile.id,
+                author_name: authProfile.display_name,
+                author_role: "user",
+                body: payload.text
+              });
+              return { ok: true };
+            }
+          }
+
+          if (action === "reply_support_thread") {
+            const { error } = await supabaseClient.from("support_messages").insert({
+              thread_id: payload.threadId,
+              author_id: authProfile.id,
+              author_name: authProfile.display_name,
+              author_role: "support",
+              body: payload.text
+            });
+            if (!error) return { ok: true };
+          }
+
+          if (action === "send_staff_message") {
+            const { error } = await supabaseClient.from("staff_messages").insert({
+              author_id: authProfile.id,
+              author_name: authProfile.display_name,
+              author_role: authProfile.role,
+              body: payload.text
+            });
+            if (!error) return { ok: true };
+          }
+        } catch (err) {
+          console.warn("Operacja chmurowa nie powiodła się, używam magazynu lokalnego:", err);
         }
       }
 
