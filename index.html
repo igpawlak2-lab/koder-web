@@ -35,6 +35,9 @@
         radial-gradient(ellipse at 94% 16%, rgba(61, 69, 139, .2), transparent 32rem),
         var(--bg);
       font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+      overflow-x: hidden;
+      -webkit-text-size-adjust: 100%;
+      -webkit-tap-highlight-color: transparent;
     }
     body[data-background="violet"] { --bg: #100b1b; --panel-strong: #1b1429; }
     body[data-background="forest"] { --bg: #07130f; --panel-strong: #10251c; }
@@ -104,284 +107,280 @@
     .hide-scrollbar { scrollbar-width:thin; scrollbar-color:rgba(148,163,184,.3) transparent; }
     @media (max-width: 1020px) { .layout-grid { grid-template-columns:220px minmax(0,1fr) !important; } .right-rail { display:none; } }
     @media (max-width: 720px) {
-      .layout-grid { display:block !important; padding-bottom:82px; }
+      .layout-grid { display:block !important; padding-bottom:calc(88px + env(safe-area-inset-bottom, 0px)); }
       .sidebar { display:none; }
-      .mobile-nav { position:fixed; z-index:50; right:10px; bottom:10px; left:10px; display:flex; justify-content:space-around; gap:2px; padding:7px; border-radius:17px; background:rgba(12,18,31,.94); border:1px solid var(--line); backdrop-filter:blur(16px); }
-      .mobile-nav .nav-item { width:auto; flex-direction:column; gap:3px; padding:7px 9px; font-size:9px; }
-      .mobile-nav .nav-item svg { width:17px; height:17px; }
-      .hero-title { font-size:30px !important; }
-      .main-content { padding:18px 14px !important; }
+      .mobile-nav {
+        position:fixed; z-index:50;
+        right:max(10px, env(safe-area-inset-right, 10px));
+        bottom:max(10px, env(safe-area-inset-bottom, 10px));
+        left:max(10px, env(safe-area-inset-left, 10px));
+        display:flex; justify-content:space-around; gap:2px; padding:7px; border-radius:17px;
+        background:rgba(12,18,31,.94); border:1px solid var(--line); backdrop-filter:blur(16px);
+      }
+      .mobile-nav .nav-item { width:auto; flex:1 1 0; flex-direction:column; gap:3px; padding:8px 6px; min-height:44px; font-size:9px; justify-content:center; }
+      .mobile-nav .nav-item svg { width:18px; height:18px; }
+      .hero-title { font-size:28px !important; }
+      .main-content { padding:14px 12px !important; }
+      .card, .glass { border-radius:16px; }
+      .btn { min-height:38px; }
+      .input, .select, .textarea { font-size:16px !important; }
+      .modal-card { padding:16px; border-radius:18px; max-height:90dvh; }
+      .history-row { flex-direction:column; align-items:stretch; }
       .header-actions .hide-mobile { display:none; }
-      .periodic-grid { min-width:590px; gap:3px; }
+      .periodic-grid { min-width:560px; gap:3px; }
       .element-cell { min-height:40px; }
+      .toast {
+        right:max(12px, env(safe-area-inset-right, 12px));
+        bottom:calc(78px + env(safe-area-inset-bottom, 12px));
+        left:max(12px, env(safe-area-inset-left, 12px));
+        max-width:none;
+      }
     }
-    .sidebar { position:sticky; top:0; height:100vh; align-self:start; }
-    .right-rail { position:sticky; top:0; align-self:start; max-height:100vh; overflow:auto; }
-    .cyber-card {
-      background:var(--panel);
-      border:1px solid var(--line);
-      backdrop-filter:blur(18px);
-      -webkit-backdrop-filter:blur(18px);
-      box-shadow:0 10px 24px rgba(15,23,42,.06),inset 0 1px 0 rgba(255,255,255,.07);
-    }
-    .led-glow {
-      position:relative;
-      box-shadow:
-        0 0 0 1px color-mix(in srgb,var(--led-color,#38BDF8) 44%,transparent),
-        0 0 20px color-mix(in srgb,var(--led-color,#38BDF8) 18%,transparent),
-        inset 0 0 14px color-mix(in srgb,var(--led-color,#38BDF8) 9%,transparent);
-    }
-    .led-strip {
-      height:3px;
-      border-radius:999px;
-      background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--led-color,#38BDF8) 35%,transparent),var(--led-color,#38BDF8),#fff,var(--led-color,#38BDF8),transparent);
-      background-size:200% 100%;
-      box-shadow:0 0 14px color-mix(in srgb,var(--led-color,#38BDF8) 45%,transparent);
-      animation:ledPulse 4s ease-in-out infinite;
-    }
-    @keyframes ledPulse {
-      0%,100% { background-position:0% 50%; opacity:.65; }
-      50% { background-position:100% 50%; opacity:1; }
-    }
-    .periodic-card {
-      background:linear-gradient(145deg,#fff 0%,#eff6ff 100%);
-      border:1px solid #bfdbfe;
-      box-shadow:0 4px 10px rgba(37,99,235,.10),inset 0 1px 0 rgba(255,255,255,.95);
-    }
-    .preset-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
-    .preset-button {
-      padding:9px 10px; border:1px solid var(--line); border-radius:10px;
-      color:var(--muted); background:rgba(148,163,184,.06); font-size:11px; font-weight:700;
-      transition:background .16s,border-color .16s,color .16s;
-    }
-    .preset-button:hover { border-color:var(--led-color); }
-    .preset-button.active { color:var(--button-text); background:var(--button); border-color:transparent; }
-    body[data-preset="jasna"] {
-      color-scheme:light; color:#172235;
-      --bg:#f4f6f9; --panel:rgba(255,255,255,.82); --panel-strong:#fff;
-      --line:rgba(43,59,80,.15); --muted:#5e6d80; --accent:#2563EB; --accent-2:#1d4ed8;
-      --button:#10B981; --button-text:#071510;
-      background-image:radial-gradient(900px circle at 8% 0%,rgba(37,99,235,.11),transparent 42%),radial-gradient(900px circle at 100% 12%,rgba(16,185,129,.10),transparent 40%),radial-gradient(#cbd5e1 .75px,transparent .75px);
-      background-size:auto,auto,20px 20px;
-    }
-    body[data-preset="ciemna"] {
-      color-scheme:dark; color:#e2e8f0;
-      --bg:#0b1120; --panel:rgba(15,23,42,.86); --panel-strong:#111c30;
-      --line:rgba(148,163,184,.18); --muted:#94a3b8; --accent:#38BDF8; --accent-2:#7dd3fc;
-      --button:#10B981; --button-text:#071510;
-      background-image:radial-gradient(900px circle at 8% 0%,rgba(56,189,248,.12),transparent 42%),radial-gradient(900px circle at 100% 12%,rgba(16,185,129,.10),transparent 40%),radial-gradient(#334155 .75px,transparent .75px);
-      background-size:auto,auto,20px 20px;
-    }
-    body[data-preset="jesienna"] {
-      color-scheme:light; color:#431407;
-      --bg:#fdf6ec; --panel:rgba(255,251,245,.84); --panel-strong:#fff7ed;
-      --line:rgba(154,75,31,.18); --muted:#8a5a3b; --accent:#EA580C; --accent-2:#c2410c;
-      --button:#D97706; --button-text:#fff;
-      background-image:radial-gradient(900px circle at 8% 0%,rgba(234,88,12,.12),transparent 42%),radial-gradient(900px circle at 100% 12%,rgba(217,119,6,.10),transparent 40%),radial-gradient(#fed7aa .75px,transparent .75px);
-      background-size:auto,auto,20px 20px;
-    }
-    body[data-preset="fioletowa"] {
-      color-scheme:light; color:#2e1065;
-      --bg:#f5f0ff; --panel:rgba(252,250,255,.84); --panel-strong:#faf5ff;
-      --line:rgba(109,40,217,.16); --muted:#6b5b86; --accent:#9333EA; --accent-2:#7E22CE;
-      --button:#7E22CE; --button-text:#fff;
-      background-image:radial-gradient(900px circle at 8% 0%,rgba(147,51,234,.12),transparent 42%),radial-gradient(900px circle at 100% 12%,rgba(126,34,206,.10),transparent 40%),radial-gradient(#ddd6fe .75px,transparent .75px);
-      background-size:auto,auto,20px 20px;
-    }
-    body[data-preset="jasna"] .text-white,
-    body[data-preset="jesienna"] .text-white,
-    body[data-preset="fioletowa"] .text-white { color:#172235 !important; }
-    body[data-preset="jasna"] .nav-item:hover,body[data-preset="jasna"] .nav-item.active,
-    body[data-preset="jesienna"] .nav-item:hover,body[data-preset="jesienna"] .nav-item.active,
-    body[data-preset="fioletowa"] .nav-item:hover,body[data-preset="fioletowa"] .nav-item.active { color:var(--accent-2); background:color-mix(in srgb,var(--accent) 11%,transparent); }
-    body[data-preset="jasna"] .element-cell .symbol { color:#087a61; }
-    body[data-preset="jesienna"] .element-cell .symbol { color:#9a3412; }
-    body[data-preset="fioletowa"] .element-cell .symbol { color:#6b21a8; }
-    body[data-preset="jasna"] .btn-danger,body[data-preset="jesienna"] .btn-danger,body[data-preset="fioletowa"] .btn-danger { color:#be123c; }
-    body[data-preset="jasna"] input,body[data-preset="jasna"] textarea,body[data-preset="jasna"] select,
-    body[data-preset="jesienna"] input,body[data-preset="jesienna"] textarea,body[data-preset="jesienna"] select,
-    body[data-preset="fioletowa"] input,body[data-preset="fioletowa"] textarea,body[data-preset="fioletowa"] select { color:#172235; }
-    body[data-preset="jasna"] .input,body[data-preset="jasna"] .select,body[data-preset="jasna"] .textarea,
-    body[data-preset="jesienna"] .input,body[data-preset="jesienna"] .select,body[data-preset="jesienna"] .textarea,
-    body[data-preset="fioletowa"] .input,body[data-preset="fioletowa"] .select,body[data-preset="fioletowa"] .textarea { background:var(--panel-strong); border-color:var(--line); }
-    body[data-preset="jasna"] .periodic-card { color:#172235; }
-    body[data-preset="ciemna"] .periodic-card {
-      color:#e2e8f0; background:linear-gradient(145deg,#1e293b 0%,#172554 100%);
-      border-color:#475569; box-shadow:0 4px 12px rgba(2,6,23,.35),inset 0 1px 0 rgba(148,163,184,.12);
-    }
-    body[data-preset="jesienna"] .periodic-card { background:linear-gradient(145deg,#fff7ed 0%,#ffedd5 100%); border-color:#fdba74; }
-    body[data-preset="fioletowa"] .periodic-card { background:linear-gradient(145deg,#faf5ff 0%,#ede9fe 100%); border-color:#c4b5fd; }
-    body[data-preset="jasna"] .mobile-nav,body[data-preset="jesienna"] .mobile-nav,body[data-preset="fioletowa"] .mobile-nav { background:rgba(255,255,255,.94); }
   </style>
 </head>
 <body>
   <div id="app"></div>
   <div id="overlay-root"></div>
-  <div id="toast-root" aria-live="polite"></div>
-
+  <div id="toast-root"></div>
   <script>
-    "use strict";
-    /* ==========================================================================
-       KONFIGURACJA SYNCHRONIZACJI MIĘDZY URZĄDZENIAMI (CHMURA SUPABASE + FALLBACK)
-       Aby konta logowały się na każdym telefonie i komputerze bez dodatkowej
-       konfiguracji przez użytkowników, wklej poniżej URL i klucz anon swojego
-       projektu Supabase (lub ustaw je w Ustawieniach aplikacji).
-       ========================================================================== */
-    const DEFAULT_CLOUD_CONFIG = {
-      url: "https://YOUR-PROJECT.supabase.co",
-      anonKey: "YOUR-ANON-KEY"
-    };
+    const STORAGE_KEY = "koder_app_state_v1";
     const CLOUD_CONFIG_KEY = "koder_cloud_config_v1";
     const CLOUD_SESSION_KEY = "koder_cloud_session_v1";
-    const CLOUD_STATE_CHANNEL = "koder-global-sync";
-    const STORAGE_KEY = "koder_app_v1";
-    const SESSION_KEY = "koder_session";
+    const CLOUD_STATE_CHANNEL = "koder_realtime_sync_v1";
     const JONS_FILE_PATH = "./jons.json";
     const JONS_SNAPSHOT_KEY = "koder_jons_snapshot_v1";
-    const RESERVED_ACCOUNT_CODES = Object.freeze(["admin2","kody"]);
-    const ACCOUNT_RESET_KEY = "koder_account_reset_v1";
     const TEST_ACCOUNT_TTL = 20 * 60 * 1000;
-    const BUILTIN_TEST_ACCOUNTS = Object.freeze([
-      {
-        id: "builtin-test-user",
-        account_code: "tester_user",
-        normalized_code: "tester_user",
-        display_name: "Tester Użytkownik",
-        role: "user",
-        password: "UserTest123!",
-        description: "Zwykłe konto testowe (Kody 1 i 2)"
-      },
-      {
-        id: "builtin-test-vip",
-        account_code: "tester_vip",
-        normalized_code: "tester_vip",
-        display_name: "Tester VIP",
-        role: "vip",
-        password: "VipTest123!",
-        description: "Konto VIP (Kod 3 + Pracownia VIP)"
-      },
-      {
-        id: "builtin-test-mod",
-        account_code: "tester_mod",
-        normalized_code: "tester_mod",
-        display_name: "Tester Moderator",
-        role: "moderator",
-        password: "ModTest123!",
-        description: "Moderator (Kod 3 + Czat zespołu + Zgłoszenia)"
-      }
-    ]);
+    const DEFAULT_CLOUD_CONFIG = { url: "", anonKey: "" };
+    const RESERVED_ACCOUNT_CODES = ["admin2", "kody"];
     const VISUAL_PRESETS = {
-      jasna: { theme:"#2563EB", background:"#f4f6f9", button:"#10B981", buttonText:"#071510" },
-      ciemna: { theme:"#38BDF8", background:"#0b1120", button:"#10B981", buttonText:"#071510" },
-      jesienna: { theme:"#EA580C", background:"#fdf6ec", button:"#D97706", buttonText:"#fff" },
-      fioletowa: { theme:"#9333EA", background:"#f5f0ff", button:"#7E22CE", buttonText:"#fff" }
+      ciemna: { theme: "#73e0c0", background: "#080c17", button: "#72dfbf", buttonText: "#071510" },
+      jasna: { theme: "#0891b2", background: "#edf2f8", button: "#0ea5e9", buttonText: "#ffffff" },
+      jesienna: { theme: "#f59e0b", background: "#07130f", button: "#d97706", buttonText: "#0b120e" },
+      fioletowa: { theme: "#a78bfa", background: "#100b1b", button: "#8b5cf6", buttonText: "#ffffff" }
     };
-    const BACKGROUND_PRESETS = { midnight:"ciemna", violet:"fioletowa", forest:"jesienna", light:"jasna" };
-    const PRESET_BACKGROUNDS = { jasna:"light", ciemna:"midnight", jesienna:"forest", fioletowa:"violet" };
-    const ATOMIC_ORDER = "H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og".split(" ");
-    const ATOMIC_NUMBER = new Map(ATOMIC_ORDER.map((symbol,index)=>[symbol,index+1]));
+    const PRESET_BACKGROUNDS = {
+      ciemna: "midnight",
+      jasna: "light",
+      jesienna: "forest",
+      fioletowa: "violet"
+    };
+    const BACKGROUND_PRESETS = {
+      midnight: "ciemna",
+      light: "jasna",
+      forest: "jesienna",
+      violet: "fioletowa"
+    };
+    const SUPER = { 0: "⁰", 1: "¹", 2: "²", 3: "³", 4: "⁴", 5: "⁵", 6: "⁶", 7: "⁷", 8: "⁸", 9: "⁹" };
+    const SUB = { 0: "₀", 1: "₁", 2: "₂", 3: "₃", 4: "₄", 5: "₅", 6: "₆", 7: "₇", 8: "₈", 9: "₉" };
     const ELEMENTS = [
-      ["H","Wodór",1,1],["He","Hel",18,1],
-      ["Li","Lit",1,2],["Be","Beryl",2,2],["B","Bor",13,2],["C","Węgiel",14,2],["N","Azot",15,2],["O","Tlen",16,2],["F","Fluor",17,2],["Ne","Neon",18,2],
-      ["Na","Sód",1,3],["Mg","Magnez",2,3],["Al","Glin",13,3],["Si","Krzem",14,3],["P","Fosfor",15,3],["S","Siarka",16,3],["Cl","Chlor",17,3],["Ar","Argon",18,3],
-      ["K","Potas",1,4],["Ca","Wapń",2,4],["Sc","Skand",3,4],["Ti","Tytan",4,4],["V","Wanad",5,4],["Cr","Chrom",6,4],["Mn","Mangan",7,4],["Fe","Żelazo",8,4],["Co","Kobalt",9,4],["Ni","Nikiel",10,4],["Cu","Miedź",11,4],["Zn","Cynk",12,4],["Ga","Gal",13,4],["Ge","German",14,4],["As","Arsen",15,4],["Se","Selen",16,4],["Br","Brom",17,4],["Kr","Krypton",18,4],
-      ["Rb","Rubid",1,5],["Sr","Stront",2,5],["Y","Itr",3,5],["Zr","Cyrkon",4,5],["Nb","Niob",5,5],["Mo","Molibden",6,5],["Tc","Technet",7,5],["Ru","Ruten",8,5],["Rh","Rod",9,5],["Pd","Pallad",10,5],["Ag","Srebro",11,5],["Cd","Kadm",12,5],["In","Ind",13,5],["Sn","Cyna",14,5],["Sb","Antymon",15,5],["Te","Tellur",16,5],["I","Jod",17,5],["Xe","Ksenon",18,5],
-      ["Cs","Cez",1,6],["Ba","Bar",2,6],["La","Lantan",3,8],["Hf","Hafn",4,6],["Ta","Tantal",5,6],["W","Wolfram",6,6],["Re","Ren",7,6],["Os","Osm",8,6],["Ir","Iryd",9,6],["Pt","Platyna",10,6],["Au","Złoto",11,6],["Hg","Rtęć",12,6],["Tl","Tal",13,6],["Pb","Ołów",14,6],["Bi","Bizmut",15,6],["Po","Polon",16,6],["At","Astat",17,6],["Rn","Radon",18,6],
-      ["Fr","Frans",1,7],["Ra","Rad",2,7],["Ac","Aktyn",3,9],["Rf","Rutherford",4,7],["Db","Dubn",5,7],["Sg","Seaborg",6,7],["Bh","Bohr",7,7],["Hs","Hass",8,7],["Mt","Meitner",9,7],["Ds","Darmsztadt",10,7],["Rg","Roentgen",11,7],["Cn","Kopernik",12,7],["Nh","Nihon",13,7],["Fl","Flerow",14,7],["Mc","Moskow",15,7],["Lv","Liwermor",16,7],["Ts","Tenes",17,7],["Og","Oganeson",18,7],
-      ["Ce","Cer",4,8],["Pr","Prazeodym",5,8],["Nd","Neodym",6,8],["Pm","Promet",7,8],["Sm","Samar",8,8],["Eu","Europ",9,8],["Gd","Gadolin",10,8],["Tb","Terb",11,8],["Dy","Dysproz",12,8],["Ho","Holm",13,8],["Er","Erb",14,8],["Tm","Tul",15,8],["Yb","Iterb",16,8],["Lu","Lutet",17,8],
-      ["Th","Tor",4,9],["Pa","Protaktyn",5,9],["U","Uran",6,9],["Np","Neptun",7,9],["Pu","Pluton",8,9],["Am","Ameryk",9,9],["Cm","Kiur",10,9],["Bk","Berkel",11,9],["Cf","Kaliforn",12,9],["Es","Einstein",13,9],["Fm","Ferm",14,9],["Md","Mendelew",15,9],["No","Nobel",16,9],["Lr","Lorens",17,9]
-    ].map(item => ({ symbol:item[0], name:item[1], group:item[2], period:item[3], number:ATOMIC_NUMBER.get(item[0]) }));
-    const CANDIDATES_BY_LETTER = new Map("ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map(letter => [letter,[]]));
-    ELEMENTS.forEach(element => {
-      const letters = [...element.symbol.toUpperCase()];
-      if (letters.length === 1) {
-        CANDIDATES_BY_LETTER.get(letters[0]).push({ element, position:1 });
-        return;
+      { number: 1, symbol: "H", name: "Wodór", period: 1, group: 1 },
+      { number: 2, symbol: "He", name: "Hel", period: 1, group: 18 },
+      { number: 3, symbol: "Li", name: "Lit", period: 2, group: 1 },
+      { number: 4, symbol: "Be", name: "Beryl", period: 2, group: 2 },
+      { number: 5, symbol: "B", name: "Bor", period: 2, group: 13 },
+      { number: 6, symbol: "C", name: "Węgiel", period: 2, group: 14 },
+      { number: 7, symbol: "N", name: "Azot", period: 2, group: 15 },
+      { number: 8, symbol: "O", name: "Tlen", period: 2, group: 16 },
+      { number: 9, symbol: "F", name: "Fluor", period: 2, group: 17 },
+      { number: 10, symbol: "Ne", name: "Neon", period: 2, group: 18 },
+      { number: 11, symbol: "Na", name: "Sód", period: 3, group: 1 },
+      { number: 12, symbol: "Mg", name: "Magnez", period: 3, group: 2 },
+      { number: 13, symbol: "Al", name: "Glin", period: 3, group: 13 },
+      { number: 14, symbol: "Si", name: "Krzem", period: 3, group: 14 },
+      { number: 15, symbol: "P", name: "Fosfor", period: 3, group: 15 },
+      { number: 16, symbol: "S", name: "Siarka", period: 3, group: 16 },
+      { number: 17, symbol: "Cl", name: "Chlor", period: 3, group: 17 },
+      { number: 18, symbol: "Ar", name: "Argon", period: 3, group: 18 },
+      { number: 19, symbol: "K", name: "Potas", period: 4, group: 1 },
+      { number: 20, symbol: "Ca", name: "Wapń", period: 4, group: 2 },
+      { number: 21, symbol: "Sc", name: "Skand", period: 4, group: 3 },
+      { number: 22, symbol: "Ti", name: "Tytan", period: 4, group: 4 },
+      { number: 23, symbol: "V", name: "Wanad", period: 4, group: 5 },
+      { number: 24, symbol: "Cr", name: "Chrom", period: 4, group: 6 },
+      { number: 25, symbol: "Mn", name: "Mangan", period: 4, group: 7 },
+      { number: 26, symbol: "Fe", name: "Żelazo", period: 4, group: 8 },
+      { number: 27, symbol: "Co", name: "Kobalt", period: 4, group: 9 },
+      { number: 28, symbol: "Ni", name: "Nikiel", period: 4, group: 10 },
+      { number: 29, symbol: "Cu", name: "Miedź", period: 4, group: 11 },
+      { number: 30, symbol: "Zn", name: "Cynk", period: 4, group: 12 },
+      { number: 31, symbol: "Ga", name: "Gal", period: 4, group: 13 },
+      { number: 32, symbol: "Ge", name: "German", period: 4, group: 14 },
+      { number: 33, symbol: "As", name: "Arsen", period: 4, group: 15 },
+      { number: 34, symbol: "Se", name: "Selen", period: 4, group: 16 },
+      { number: 35, symbol: "Br", name: "Brom", period: 4, group: 17 },
+      { number: 36, symbol: "Kr", name: "Krypton", period: 4, group: 18 },
+      { number: 37, symbol: "Rb", name: "Rubid", period: 5, group: 1 },
+      { number: 38, symbol: "Sr", name: "Stront", period: 5, group: 2 },
+      { number: 39, symbol: "Y", name: "Itr", period: 5, group: 3 },
+      { number: 40, symbol: "Zr", name: "Cyrkon", period: 5, group: 4 },
+      { number: 41, symbol: "Nb", name: "Niob", period: 5, group: 5 },
+      { number: 42, symbol: "Mo", name: "Molibden", period: 5, group: 6 },
+      { number: 43, symbol: "Tc", name: "Technet", period: 5, group: 7 },
+      { number: 44, symbol: "Ru", name: "Ruten", period: 5, group: 8 },
+      { number: 45, symbol: "Rh", name: "Rod", period: 5, group: 9 },
+      { number: 46, symbol: "Pd", name: "Pallad", period: 5, group: 10 },
+      { number: 47, symbol: "Ag", name: "Srebro", period: 5, group: 11 },
+      { number: 48, symbol: "Cd", name: "Kadm", period: 5, group: 12 },
+      { number: 49, symbol: "In", name: "Ind", period: 5, group: 13 },
+      { number: 50, symbol: "Sn", name: "Cyna", period: 5, group: 14 },
+      { number: 51, symbol: "Sb", name: "Antymon", period: 5, group: 15 },
+      { number: 52, symbol: "Te", name: "Tellur", period: 5, group: 16 },
+      { number: 53, symbol: "I", name: "Jod", period: 5, group: 17 },
+      { number: 54, symbol: "Xe", name: "Ksenon", period: 5, group: 18 },
+      { number: 55, symbol: "Cs", name: "Cez", period: 6, group: 1 },
+      { number: 56, symbol: "Ba", name: "Bar", period: 6, group: 2 },
+      { number: 57, symbol: "La", name: "Lantan", period: 8, group: 3 },
+      { number: 58, symbol: "Ce", name: "Cer", period: 8, group: 4 },
+      { number: 59, symbol: "Pr", name: "Prazeodym", period: 8, group: 5 },
+      { number: 60, symbol: "Nd", name: "Neodym", period: 8, group: 6 },
+      { number: 61, symbol: "Pm", name: "Promet", period: 8, group: 7 },
+      { number: 62, symbol: "Sm", name: "Samar", period: 8, group: 8 },
+      { number: 63, symbol: "Eu", name: "Europ", period: 8, group: 9 },
+      { number: 64, symbol: "Gd", name: "Gadolin", period: 8, group: 10 },
+      { number: 65, symbol: "Tb", name: "Terb", period: 8, group: 11 },
+      { number: 66, symbol: "Dy", name: "Dysproz", period: 8, group: 12 },
+      { number: 67, symbol: "Ho", name: "Holm", period: 8, group: 13 },
+      { number: 68, symbol: "Er", name: "Erb", period: 8, group: 14 },
+      { number: 69, symbol: "Tm", name: "Tul", period: 8, group: 15 },
+      { number: 70, symbol: "Yb", name: "Iterb", period: 8, group: 16 },
+      { number: 71, symbol: "Lu", name: "Lutet", period: 8, group: 17 },
+      { number: 72, symbol: "Hf", name: "Hafn", period: 6, group: 4 },
+      { number: 73, symbol: "Ta", name: "Tantal", period: 6, group: 5 },
+      { number: 74, symbol: "W", name: "Wolfram", period: 6, group: 6 },
+      { number: 75, symbol: "Re", name: "Ren", period: 6, group: 7 },
+      { number: 76, symbol: "Os", name: "Osm", period: 6, group: 8 },
+      { number: 77, symbol: "Ir", name: "Iryd", period: 6, group: 9 },
+      { number: 78, symbol: "Pt", name: "Platyna", period: 6, group: 10 },
+      { number: 79, symbol: "Au", name: "Złoto", period: 6, group: 11 },
+      { number: 80, symbol: "Hg", name: "Rtęć", period: 6, group: 12 },
+      { number: 81, symbol: "Tl", name: "Tal", period: 6, group: 13 },
+      { number: 82, symbol: "Pb", name: "Ołów", period: 6, group: 14 },
+      { number: 83, symbol: "Bi", name: "Bizmut", period: 6, group: 15 },
+      { number: 84, symbol: "Po", name: "Polon", period: 6, group: 16 },
+      { number: 85, symbol: "At", name: "Astat", period: 6, group: 17 },
+      { number: 86, symbol: "Rn", name: "Radon", period: 6, group: 18 },
+      { number: 87, symbol: "Fr", name: "Frans", period: 7, group: 1 },
+      { number: 88, symbol: "Ra", name: "Rad", period: 7, group: 2 },
+      { number: 89, symbol: "Ac", name: "Aktyn", period: 9, group: 3 },
+      { number: 90, symbol: "Th", name: "Tor", period: 9, group: 4 },
+      { number: 91, symbol: "Pa", name: "Protaktyn", period: 9, group: 5 },
+      { number: 92, symbol: "U", name: "Uran", period: 9, group: 6 },
+      { number: 93, symbol: "Np", name: "Neptun", period: 9, group: 7 },
+      { number: 94, symbol: "Pu", name: "Pluton", period: 9, group: 8 },
+      { number: 95, symbol: "Am", name: "Ameryk", period: 9, group: 9 },
+      { number: 96, symbol: "Cm", name: "Kiur", period: 9, group: 10 },
+      { number: 97, symbol: "Bk", name: "Berkel", period: 9, group: 11 },
+      { number: 98, symbol: "Cf", name: "Kaliforn", period: 9, group: 12 },
+      { number: 99, symbol: "Es", name: "Einstein", period: 9, group: 13 },
+      { number: 100, symbol: "Fm", name: "Ferm", period: 9, group: 14 },
+      { number: 101, symbol: "Md", name: "Mendelejew", period: 9, group: 15 },
+      { number: 102, symbol: "No", name: "Nobel", period: 9, group: 16 },
+      { number: 103, symbol: "Lr", name: "Lorens", period: 9, group: 17 },
+      { number: 104, symbol: "Rf", name: "Rutherford", period: 7, group: 4 },
+      { number: 105, symbol: "Db", name: "Dubn", period: 7, group: 5 },
+      { number: 106, symbol: "Sg", name: "Seaborg", period: 7, group: 6 },
+      { number: 107, symbol: "Bh", name: "Bohr", period: 7, group: 7 },
+      { number: 108, symbol: "Hs", name: "Has", period: 7, group: 8 },
+      { number: 109, symbol: "Mt", name: "Meitner", period: 7, group: 9 },
+      { number: 110, symbol: "Ds", name: "Darmsztad", period: 7, group: 10 },
+      { number: 111, symbol: "Rg", name: "Roentgen", period: 7, group: 11 },
+      { number: 112, symbol: "Cn", name: "Kopernik", period: 7, group: 12 },
+      { number: 113, symbol: "Nh", name: "Nihon", period: 7, group: 13 },
+      { number: 114, symbol: "Fl", name: "Flerow", period: 7, group: 14 },
+      { number: 115, symbol: "Mc", name: "Moskow", period: 7, group: 15 },
+      { number: 116, symbol: "Lv", name: "Liwermor", period: 7, group: 16 },
+      { number: 117, symbol: "Ts", name: "Tenes", period: 7, group: 17 },
+      { number: 118, symbol: "Og", name: "Oganeson", period: 7, group: 18 }
+    ];
+    const CANDIDATES_BY_LETTER = (() => {
+      const map = new Map();
+      for (const element of ELEMENTS) {
+        const sym = element.symbol.toUpperCase();
+        for (let idx = 0; idx < sym.length; idx++) {
+          const letter = sym[idx] === "J" ? "I" : sym[idx];
+          const list = map.get(letter) || [];
+          list.push({ element, position: idx + 1 });
+          map.set(letter, list);
+        }
       }
-      letters.forEach((letter,index) => CANDIDATES_BY_LETTER.get(letter).push({ element, position:index+1 }));
-    });
-
-    const SUPER = { "0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹" };
-    const SUB = { "0":"₀","1":"₁","2":"₂","3":"₃","4":"₄","5":"₅","6":"₆","7":"₇","8":"₈","9":"₉" };
+      return map;
+    })();
+    const BUILTIN_TEST_ACCOUNTS = [
+      { account_code: "tester_user", normalized_code: "tester_user", display_name: "Tester Użytkownik", role: "user", password: "TesterUser123!" },
+      { account_code: "tester_vip", normalized_code: "tester_vip", display_name: "Tester VIP", role: "vip", password: "TesterVip123!" },
+      { account_code: "tester_mod", normalized_code: "tester_mod", display_name: "Tester Moderator", role: "moderator", password: "TesterMod123!" }
+    ];
+    function defaultState() {
+      return {
+        preferences: {
+          background: "midnight",
+          visualPreset: "ciemna",
+          themeColor: VISUAL_PRESETS.ciemna.theme,
+          backgroundColor: VISUAL_PRESETS.ciemna.background,
+          button: VISUAL_PRESETS.ciemna.button
+        },
+        announcement: "",
+        comments: [],
+        staffMessages: [],
+        supportMessages: []
+      };
+    }
     let legacyProfiles = [];
-    let authProfile = null;
-    let remoteData = { history:[], notepad:"" };
-    let communityLiked = false;
-    let likeCount = 0;
-    let adminAccounts = [];
-    let recoveryAccounts = [];
-    let recoveryCodes = [];
-    let selectedRecoveryAccount = null;
-    let appDataLoaded = false;
+    let state = defaultState();
+    try { state = loadState(); } catch {}
     let supabaseClient = null;
+    let cloudSyncMode = "local";
     let realtimeSubscription = null;
     let profileChangeHandler = null;
-    let cloudSyncMode = "checking"; // "cloud" | "hybrid" | "local"
+    let authProfile = null;
     let admin2Verified = false;
     let kodyVerified = false;
     let pendingEmergencyAccountCode = "";
-    try {
-      resetExistingAccountData();
-    } catch (error) {
-      console.warn("Pominięto reset starszych danych z powodu błędu:", error);
-    }
-    const state = loadState();
+    let remoteData = { history: [], notepad: "" };
+    let communityLiked = false;
+    let likeCount = 0;
+    let appDataLoaded = false;
     let activeTab = "koder";
-    let selectedProtocol = 1;
     let selectedMode = "encode";
-    let randomEncodingCacheKey = null;
-    let randomEncodingCacheValue = null;
+    let selectedProtocol = 1;
     let historyFilter = "all";
     let supportOpen = false;
+    let adminAccounts = null;
+    let recoveryAccounts = null;
+    let selectedRecoveryAccount = null;
+    let recoveryCodes = [];
+    let randomEncodingCacheKey = "";
+    let randomEncodingCacheValue = "";
 
-    function defaultState() {
-      return {
-        comments: [], staffMessages: [], supportMessages: [], announcement:"",
-        preferences: { background:"midnight", visualPreset:"ciemna", themeColor:"#38BDF8", backgroundColor:"#0b1120", button:"#10B981" },
-      };
+    function isAccountMarkedDeleted(account, mirror = getLocalCloudMirror()) {
+      if (!account) return false;
+      const code = normalizeAccountCode(account.account_code || account.normalized_code || "");
+      const deletedCodes = new Set((mirror?.deletedAccountCodes || []).map(c => normalizeAccountCode(c)).filter(Boolean));
+      const deletedIds = new Set((mirror?.deletedAccountIds || []).filter(Boolean));
+      return Boolean((code && deletedCodes.has(code)) || (account.id && deletedIds.has(account.id)));
     }
-    function resetExistingAccountData() {
-      if (localStorage.getItem(ACCOUNT_RESET_KEY) === "complete") return;
-      const savedValue = localStorage.getItem(STORAGE_KEY);
-      if (savedValue !== null) {
-        let saved;
-        try {
-          saved = JSON.parse(savedValue);
-        } catch (error) {
-          console.error("Nie udało się odczytać danych przed resetem kont:", error);
-          throw new Error("Reset istniejących kont został przerwany; dane aplikacji są nieprawidłowe.");
-        }
-        if (saved && typeof saved === "object" && !Array.isArray(saved)) {
-          const supportMessages = Array.isArray(saved.supportMessages) ? saved.supportMessages : [];
-          const accountThreads = new Set(supportMessages
-            .filter(message => message?.userId || message?.fromRole === "user")
-            .map(message => message.threadId)
-            .filter(Boolean));
-          saved.users = [];
-          saved.comments = Array.isArray(saved.comments)
-            ? saved.comments.filter(comment => !comment?.userId)
-            : [];
-          saved.supportMessages = supportMessages.filter(message =>
-            !message?.userId && message?.fromRole !== "user" && !accountThreads.has(message?.threadId)
-          );
-          saved.loginEvents = [];
-          saved.roleEmulation = null;
-          try {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
-          } catch (error) {
-            console.error("Nie udało się zapisać resetu istniejących kont:", error);
-            throw new Error("Reset istniejących kont nie został zapisany. Odśwież stronę, aby spróbować ponownie.");
-          }
+
+    function filterActiveAccounts(accounts, mirror = getLocalCloudMirror()) {
+      return (Array.isArray(accounts) ? accounts : []).filter(acc => acc && !isAccountMarkedDeleted(acc, mirror));
+    }
+
+    async function seedBuiltinTestAccounts() {
+      const mirror = getLocalCloudMirror();
+      mirror.accounts = mirror.accounts || {};
+      for (const preset of BUILTIN_TEST_ACCOUNTS) {
+        if (isAccountMarkedDeleted(preset, mirror)) continue;
+        if (!mirror.accounts[preset.normalized_code]) {
+          mirror.accounts[preset.normalized_code] = {
+            ...buildDefaultProfile(`builtin-${preset.normalized_code}`, preset.account_code, preset.display_name, preset.role),
+            password_hash: await sha256Hex(`${preset.normalized_code}:${preset.password}`),
+            history: [],
+            notepad: ""
+          };
         }
       }
-      try {
-        sessionStorage.removeItem(SESSION_KEY);
-        localStorage.setItem(ACCOUNT_RESET_KEY, "complete");
-      } catch (error) {
-        console.error("Nie udało się zakończyć resetu istniejących kont:", error);
-        throw new Error("Reset istniejących kont nie został ukończony. Odśwież stronę, aby spróbować ponownie.");
-      }
+      saveLocalCloudMirror(mirror);
     }
+
     function loadState() {
       try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
@@ -2282,7 +2281,6 @@ create table if not exists public.recovery_codes (
       const confirmation=window.prompt(`Aby usunąć konto, wpisz dokładny kod konta: ${target.account_code}`);
       if(confirmation===null)return;
       if(confirmation!==target.account_code)return notify("Kod potwierdzający nie pasuje.","error");
-      if(!window.confirm(`Trwale usunąć konto ${target.account_code}?`))return;
       await callPrivilegedKoderFunction("account-admin",{
         action:"delete_account",targetId,confirmAccountCode:confirmation
       });
@@ -2315,14 +2313,13 @@ create table if not exists public.recovery_codes (
     }
     async function manageRecoveryCode(action) {
       if(!selectedRecoveryAccount)return;
-      if(action==="rotate_codes"&&!window.confirm("Unieważnić wszystkie aktywne kody i utworzyć jeden nowy?"))return;
       const result=await callPrivilegedKoderFunction("recovery-admin",{action,targetId:selectedRecoveryAccount});
       recoveryCodes=action==="rotate_codes"?[]:recoveryCodes;
       openModal(`<div class="eyebrow">Wyświetlany tylko raz</div><h2 style="font-size:20px;margin:7px 0 12px;">Nowy kod odzyskiwania</h2><p class="muted" style="font-size:11px;line-height:1.6;">Skopiuj i przekaż kod bezpiecznym kanałem. Nie można go ponownie odczytać z systemu.</p><code id="one-time-secret" style="display:block;overflow-wrap:anywhere;padding:14px;border:1px solid var(--line);border-radius:11px;">${escapeHtml(result.recoveryCode)}</code><div style="display:flex;gap:8px;margin-top:13px;"><button class="btn btn-secondary btn-small" data-action="copy-one-time">${icon("copy",12)} Kopiuj kod</button><button class="btn btn-primary btn-small" data-action="dismiss-one-time-code">Zamknij</button></div>`,true);
       await refreshRecoveryCodes();
     }
     async function revokeRecoveryCode(codeId) {
-      if(!selectedRecoveryAccount||!window.confirm("Unieważnić ten kod odzyskiwania?"))return;
+      if(!selectedRecoveryAccount)return;
       await callPrivilegedKoderFunction("recovery-admin",{action:"revoke_code",targetId:selectedRecoveryAccount,codeId});
       await refreshRecoveryCodes();
       notify("Kod został unieważniony.");
@@ -2387,15 +2384,19 @@ create table if not exists public.recovery_codes (
     }
     async function initializeApp() {
       try {
-        sessionStorage.removeItem(SESSION_KEY);
+        if (typeof SESSION_KEY !== "undefined") sessionStorage.removeItem(SESSION_KEY);
       } catch {}
       try {
-        await seedBuiltinTestAccounts();
-        await loadJonsAccountsSeed();
+        if (typeof seedBuiltinTestAccounts === "function") await seedBuiltinTestAccounts();
+        if (typeof loadJonsAccountsSeed === "function") await loadJonsAccountsSeed();
       } catch (error) {
         console.warn("Błąd inicjalizacji kont testowych:", error);
       }
-      render();
+      try {
+        render();
+      } catch (error) {
+        console.error("Błąd pierwszego renderowania:", error);
+      }
       window.addEventListener("koder-auth-error",event=>reportApiError(event.detail));
       try {
         await initializeSupabaseApp(handleProfileChange);
@@ -2403,11 +2404,19 @@ create table if not exists public.recovery_codes (
       } catch(error) {
         console.warn("Tryb awaryjny uruchamiania aplikacji:", error);
       }
-      render();
+      try {
+        render();
+      } catch (error) {
+        console.error("Błąd renderowania po inicjalizacji:", error);
+      }
     }
     window.addEventListener("error",event=>{console.error("Błąd okna KODER:",event.error||event.message);});
     window.addEventListener("unhandledrejection",event=>{console.error("Nieobsłużone odrzucenie obietnicy KODER:",event.reason);});
-    initializeApp();
+    if (document.readyState === "loading") {
+      document.addEventListener("DOMContentLoaded", () => { void initializeApp(); }, { once: true });
+    } else {
+      void initializeApp();
+    }
   </script>
 </body>
 </html>
