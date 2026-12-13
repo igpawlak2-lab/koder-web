@@ -222,6 +222,7 @@
     "use strict";
     const STORAGE_KEY = "koder_app_v1";
     const SESSION_KEY = "koder_session";
+    const ACCOUNT_RESET_KEY = "koder_account_reset_v1";
     const TEST_ACCOUNT_TTL = 20 * 60 * 1000;
     const VISUAL_PRESETS = {
       jasna: { theme:"#2563EB", background:"#f4f6f9", button:"#10B981", buttonText:"#071510" },
@@ -256,6 +257,7 @@
 
     const SUPER = { "0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹" };
     const SUB = { "0":"₀","1":"₁","2":"₂","3":"₃","4":"₄","5":"₅","6":"₆","7":"₇","8":"₈","9":"₉" };
+    resetExistingAccountData();
     const state = loadState();
     let activeTab = "koder";
     let selectedProtocol = 1;
@@ -271,6 +273,48 @@
         preferences: { background:"midnight", visualPreset:"ciemna", themeColor:"#38BDF8", backgroundColor:"#0b1120", button:"#10B981" },
         loginEvents: [], roleEmulation: null
       };
+    }
+    function resetExistingAccountData() {
+      if (localStorage.getItem(ACCOUNT_RESET_KEY) === "complete") return;
+      const savedValue = localStorage.getItem(STORAGE_KEY);
+      if (savedValue !== null) {
+        let saved;
+        try {
+          saved = JSON.parse(savedValue);
+        } catch (error) {
+          console.error("Nie udało się odczytać danych przed resetem kont:", error);
+          throw new Error("Reset istniejących kont został przerwany; dane aplikacji są nieprawidłowe.");
+        }
+        if (saved && typeof saved === "object" && !Array.isArray(saved)) {
+          const supportMessages = Array.isArray(saved.supportMessages) ? saved.supportMessages : [];
+          const accountThreads = new Set(supportMessages
+            .filter(message => message?.userId || message?.fromRole === "user")
+            .map(message => message.threadId)
+            .filter(Boolean));
+          saved.users = [];
+          saved.comments = Array.isArray(saved.comments)
+            ? saved.comments.filter(comment => !comment?.userId)
+            : [];
+          saved.supportMessages = supportMessages.filter(message =>
+            !message?.userId && message?.fromRole !== "user" && !accountThreads.has(message?.threadId)
+          );
+          saved.loginEvents = [];
+          saved.roleEmulation = null;
+          try {
+            localStorage.setItem(STORAGE_KEY, JSON.stringify(saved));
+          } catch (error) {
+            console.error("Nie udało się zapisać resetu istniejących kont:", error);
+            throw new Error("Reset istniejących kont nie został zapisany. Odśwież stronę, aby spróbować ponownie.");
+          }
+        }
+      }
+      try {
+        sessionStorage.removeItem(SESSION_KEY);
+        localStorage.setItem(ACCOUNT_RESET_KEY, "complete");
+      } catch (error) {
+        console.error("Nie udało się zakończyć resetu istniejących kont:", error);
+        throw new Error("Reset istniejących kont nie został ukończony. Odśwież stronę, aby spróbować ponownie.");
+      }
     }
     function loadState() {
       try {
