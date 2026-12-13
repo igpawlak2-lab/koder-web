@@ -29,6 +29,25 @@
             border: 1px solid #bfdbfe;
             box-shadow: 0 4px 10px rgba(37, 99, 235, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.95);
         }
+        .led-glow {
+            position: relative;
+            box-shadow:
+                0 0 0 1px color-mix(in srgb, var(--led-color, #2563EB) 42%, transparent),
+                0 0 20px color-mix(in srgb, var(--led-color, #2563EB) 18%, transparent),
+                inset 0 0 14px color-mix(in srgb, var(--led-color, #2563EB) 9%, transparent);
+        }
+        .led-strip {
+            height: 3px;
+            border-radius: 999px;
+            background: linear-gradient(90deg, transparent, color-mix(in srgb, var(--led-color, #2563EB) 35%, transparent), var(--led-color, #2563EB), #ffffff, var(--led-color, #2563EB), transparent);
+            background-size: 200% 100%;
+            box-shadow: 0 0 14px color-mix(in srgb, var(--led-color, #2563EB) 45%, transparent);
+            animation: ledPulse 4s ease-in-out infinite;
+        }
+        @keyframes ledPulse {
+            0%, 100% { background-position: 0% 50%; opacity: 0.65; }
+            50% { background-position: 100% 50%; opacity: 1; }
+        }
         body[data-preset="ciemna"] {
             color: #e2e8f0;
             background-color: #0b1120;
@@ -845,6 +864,7 @@
             }
 
             const isStaff = isAdmin || isMod;
+            if (!isStaff && state.activeTab === "staff_chat") state.activeTab = "main";
             const hasKod3 = isVip || isStaff;
 
             let badgeLabel = "UŻYTKOWNIK";
@@ -879,6 +899,7 @@
             const themeColor = userProfile.theme_color || "#2563EB";
             const bgColor = userProfile.bg_color || "#f4f6f9";
             const btnColor = userProfile.clear_btn_color || "#10B981";
+            document.body.style.setProperty("--led-color", themeColor);
             document.body.style.backgroundColor = bgColor;
 
             const mySecCode = await generateAccountSecureCode(state.currentUser);
@@ -906,7 +927,7 @@
             `).join("") || `<p class="text-xs text-slate-400">Brak komentarzy. Bądź pierwszy!</p>`;
 
             app.innerHTML = `
-                <header class="cyber-card flex flex-wrap items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 border-t-4 mb-6" style="border-top-color: ${themeColor}">
+                <header class="led-glow cyber-card flex flex-wrap items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 border-t-4 mb-3" style="border-top-color: ${themeColor}">
                     <div class="flex flex-wrap items-center gap-3.5">
                         <div class="w-11 h-11 rounded-lg flex items-center justify-center text-white shadow-xs shrink-0" style="background-color: ${themeColor}">
                             <i data-lucide="flask-conical" class="w-6 h-6"></i>
@@ -941,18 +962,145 @@
                         </button>
                     </div>
                 </header>
+                <div class="led-strip mb-6"></div>
 
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
-                    <div class="lg:col-span-7 space-y-5">
-                        ${isStaff ? `
-                            <div class="flex gap-2 bg-white p-1.5 rounded-xl border border-slate-200 shadow-xs">
-                                <button onclick="switchMainTab('main')" class="flex-1 py-2 rounded-lg text-xs font-bold transition ${state.activeTab === 'main' ? 'text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'}" style="${state.activeTab === 'main' ? `background-color:${themeColor}` : ''}">Panel Kodowania</button>
-                                <button onclick="switchMainTab('staff_chat')" class="flex-1 py-2 rounded-lg text-xs font-bold transition ${state.activeTab === 'staff_chat' ? 'text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'}" style="${state.activeTab === 'staff_chat' ? `background-color:${themeColor}` : ''}">Prywatny Chat Staffu</button>
+                <div class="grid grid-cols-1 lg:grid-cols-12 items-start gap-5">
+                    <aside class="lg:col-span-4 space-y-4 lg:sticky lg:top-5 self-start">
+                        <section class="cyber-card led-glow bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-4">
+                            <div class="flex items-center justify-between gap-3">
+                                <h2 class="font-bold text-sm text-slate-900 flex items-center gap-2"><i data-lucide="layout-dashboard" class="w-4 h-4" style="color:${themeColor}"></i> Nawigacja</h2>
+                                <span class="text-[10px] font-bold text-slate-500">KODER</span>
                             </div>
+                            <div class="grid gap-2">
+                                <button onclick="switchMainTab('main')" class="flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg border text-xs font-bold transition ${state.activeTab === 'main' ? 'text-white border-transparent shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}" style="${state.activeTab === 'main' ? `background-color:${themeColor}` : ''}">
+                                    <span class="flex items-center gap-2"><i data-lucide="scan-text" class="w-4 h-4"></i> Warsztat kodowania</span><i data-lucide="arrow-up-right" class="w-3.5 h-3.5"></i>
+                                </button>
+                                ${isStaff ? `
+                                    <button onclick="switchMainTab('staff_chat')" class="flex items-center justify-between gap-3 px-3 py-2.5 rounded-lg border text-xs font-bold transition ${state.activeTab === 'staff_chat' ? 'text-white border-transparent shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}" style="${state.activeTab === 'staff_chat' ? `background-color:${themeColor}` : ''}">
+                                        <span class="flex items-center gap-2"><i data-lucide="messages-square" class="w-4 h-4"></i> Prywatny Chat Staffu</span><span class="rounded-full bg-black/10 px-2 py-0.5">${(state.store.staff_chat || []).length}</span>
+                                    </button>
+                                ` : ''}
+                            </div>
+                            <div class="grid grid-cols-2 gap-2">
+                                <div class="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+                                    <div class="text-[10px] uppercase font-bold text-slate-500">Protokół</div>
+                                    <div class="mt-1 text-xs font-extrabold text-slate-900">${state.proto}</div>
+                                </div>
+                                <div class="rounded-lg border border-slate-200 bg-slate-50 p-2.5">
+                                    <div class="text-[10px] uppercase font-bold text-slate-500">Wiadomości staffu</div>
+                                    <div class="mt-1 text-xs font-extrabold text-slate-900">${(state.store.staff_chat || []).length}</div>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-2 gap-2 border-t border-slate-100 pt-3">
+                                <button onclick="toggleLike()" class="flex items-center justify-center gap-1.5 rounded-lg border px-2.5 py-2 text-[11px] font-bold transition ${userProfile.has_liked ? 'bg-rose-50 text-rose-600 border-rose-200' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
+                                    <i data-lucide="heart" class="w-3.5 h-3.5 ${userProfile.has_liked ? 'fill-rose-600' : ''}"></i>${userProfile.has_liked ? 'Polubiono' : 'Polub KODER'} <span>(${state.store.likes || 0})</span>
+                                </button>
+                                <button onclick="toggleSupport()" class="flex items-center justify-center gap-1.5 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-2 text-[11px] font-bold text-blue-700 transition hover:bg-blue-100">
+                                    <i data-lucide="life-buoy" class="w-3.5 h-3.5"></i>${state.supportOpen ? 'Ukryj pomoc' : 'Centrum pomocy'}
+                                </button>
+                            </div>
+                        </section>
+
+                        <section class="cyber-card bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
+                            <div class="flex items-center gap-2 border-b border-slate-100 pb-2.5">
+                                <i data-lucide="megaphone" class="w-4 h-4 text-blue-600"></i>
+                                <h2 class="font-bold text-sm text-slate-900">Tablica Ogłoszeń</h2>
+                            </div>
+                            <div class="p-3 rounded-lg border-l-4 border-blue-600 text-xs leading-relaxed" style="background-color: ${annBg}; font-family: ${annFont}; font-size: ${annSize}px; color: #0f172a;">
+                                ${state.store.announcement}
+                            </div>
+                            ${isStaff ? `
+                                <details class="pt-1">
+                                    <summary class="text-xs font-bold text-slate-500 cursor-pointer hover:text-slate-800">Edytuj ogłoszenie (Kadra)</summary>
+                                    <div class="mt-3 space-y-3 p-3 bg-slate-50 rounded-lg border border-slate-200">
+                                        <textarea id="ann-text-input" rows="2" class="w-full p-2.5 border border-slate-300 rounded-lg text-xs outline-none focus:border-blue-500">${state.store.announcement}</textarea>
+                                        <div class="flex flex-wrap gap-2 items-center">
+                                            <select id="ann-font-input" class="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white">
+                                                <option value="sans-serif" ${annFont === 'sans-serif' ? 'selected' : ''}>Bezszeryfowa</option>
+                                                <option value="serif" ${annFont === 'serif' ? 'selected' : ''}>Szeryfowa</option>
+                                                <option value="monospace" ${annFont === 'monospace' ? 'selected' : ''}>Monospace</option>
+                                            </select>
+                                            <input type="number" id="ann-size-input" min="12" max="32" value="${annSize}" class="w-20 px-2 py-1.5 border border-slate-300 rounded-lg text-xs">
+                                            <input type="color" id="ann-bg-input" value="${annBg}" class="w-9 h-8 rounded cursor-pointer border border-slate-300">
+                                            <button onclick="saveAnnouncement()" class="px-3 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg ml-auto transition">Zapisz</button>
+                                        </div>
+                                    </div>
+                                </details>
+                            ` : ''}
+                        </section>
+
+                        <section class="cyber-card bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
+                            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                                <h2 class="font-bold text-sm text-slate-900 flex items-center gap-2"><i data-lucide="history" class="w-4 h-4 text-slate-500"></i> Historia operacji</h2>
+                                <button onclick="clearHistory()" class="text-xs text-rose-600 hover:underline font-semibold">Wyczyść</button>
+                            </div>
+                            <div class="space-y-2 max-h-52 overflow-y-auto">${historyHtml}</div>
+                        </section>
+
+                        <section class="cyber-card bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
+                            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                                <h2 class="font-bold text-sm text-slate-900 flex items-center gap-2"><i data-lucide="notebook-pen" class="w-4 h-4 text-slate-500"></i> Prywatny Notatnik</h2>
+                                <span class="text-[10px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded font-semibold">Auto-zapis</span>
+                            </div>
+                            <textarea id="notepad-area" rows="4" placeholder="Zapisz swoje notatki lub tajne kody..." class="w-full p-3 rounded-lg border border-slate-200 bg-amber-50/40 text-xs outline-none focus:border-blue-400">${userProfile.notepad || ''}</textarea>
+                        </section>
+
+                        ${state.supportOpen ? `
+                            <section class="cyber-card led-glow bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-3">
+                                <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                                    <h2 class="font-bold text-sm text-slate-900 flex items-center gap-2"><i data-lucide="life-buoy" class="w-4 h-4 text-blue-600"></i> Centrum Pomocy</h2>
+                                    <button onclick="toggleSupport()" class="text-xs font-bold text-slate-500 hover:text-slate-900">Zamknij</button>
+                                </div>
+                                ${renderSupportSection(isStaff, btnColor)}
+                            </section>
                         ` : ''}
 
+                        <section class="cyber-card bg-white p-4 rounded-xl shadow-sm border border-slate-200 space-y-4">
+                            <h2 class="font-bold text-sm text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-2.5">
+                                <i data-lucide="settings" class="w-4 h-4 text-slate-500"></i> Ustawienia Konta i Wyglądu
+                            </h2>
+                            <div class="p-3 bg-slate-50 rounded-lg border border-slate-200 text-xs space-y-1">
+                                <div class="text-slate-500">Twój osobisty Kod Bezpieczeństwa (do resetu hasła):</div>
+                                <div class="font-mono text-sm font-extrabold text-indigo-600 select-all">${mySecCode}</div>
+                            </div>
+                            <div class="space-y-1.5">
+                                <label class="block text-xs font-bold text-slate-600">Twój podpis (Nick)</label>
+                                <div class="flex gap-2">
+                                    <input type="text" id="nick-input" value="${userProfile.saved_nick || ''}" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:border-blue-500">
+                                    <button onclick="updateNick()" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-lg transition">Zapisz</button>
+                                </div>
+                            </div>
+                            <div class="space-y-1.5">
+                                <label class="block text-xs font-bold text-slate-600">Hasło konta</label>
+                                <div class="flex gap-2">
+                                    <input type="password" id="new-pass-input" placeholder="${userProfile.password ? 'Zmień hasło...' : 'Ustaw nowe hasło...'}" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:border-blue-500">
+                                    <button onclick="updatePassword()" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg transition">Ustaw</button>
+                                    ${userProfile.password ? `<button onclick="removePassword()" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold rounded-lg transition">Usuń</button>` : ''}
+                                </div>
+                            </div>
+                            <div class="space-y-2 border-t border-slate-100 pt-3">
+                                <label class="block text-xs font-bold text-slate-600">Motyw wizualny</label>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button id="jasna" type="button" onclick="setVisualPreset('jasna')" class="py-2 rounded-lg border text-xs font-bold transition ${visualPreset === 'jasna' ? 'text-white border-transparent shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200'}" style="${visualPreset === 'jasna' ? `background-color:${themeColor}` : ''}">Jasna</button>
+                                    <button id="ciemna" type="button" onclick="setVisualPreset('ciemna')" class="py-2 rounded-lg border text-xs font-bold transition ${visualPreset === 'ciemna' ? 'text-white border-transparent shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200'}" style="${visualPreset === 'ciemna' ? `background-color:${themeColor}` : ''}">Ciemna</button>
+                                    <button id="jesienna" type="button" onclick="setVisualPreset('jesienna')" class="py-2 rounded-lg border text-xs font-bold transition ${visualPreset === 'jesienna' ? 'text-white border-transparent shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200'}" style="${visualPreset === 'jesienna' ? `background-color:${themeColor}` : ''}">Jesienna</button>
+                                    <button id="fioletowa" type="button" onclick="setVisualPreset('fioletowa')" class="py-2 rounded-lg border text-xs font-bold transition ${visualPreset === 'fioletowa' ? 'text-white border-transparent shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200'}" style="${visualPreset === 'fioletowa' ? `background-color:${themeColor}` : ''}">Fioletowa</button>
+                                </div>
+                            </div>
+                            <div class="grid grid-cols-3 gap-2 pt-1">
+                                <div><label class="block text-[11px] font-semibold text-slate-500 mb-1">Akcent</label><input type="color" id="pick-theme" value="${themeColor}" class="w-full h-8 rounded cursor-pointer border border-slate-300"></div>
+                                <div><label class="block text-[11px] font-semibold text-slate-500 mb-1">Tło</label><input type="color" id="pick-bg" value="${bgColor}" class="w-full h-8 rounded cursor-pointer border border-slate-300"></div>
+                                <div><label class="block text-[11px] font-semibold text-slate-500 mb-1">Przyciski</label><input type="color" id="pick-btn" value="${btnColor}" class="w-full h-8 rounded cursor-pointer border border-slate-300"></div>
+                            </div>
+                        </section>
+
+                        ${isStaff ? renderAdminPanel(isAdmin, isRealRootAdmin) : ''}
+                    </aside>
+
+                    <main class="lg:col-span-8 min-w-0 space-y-5">
                         ${state.activeTab === 'main' ? `
-                            <div class="cyber-card bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-5">
+                            <section class="cyber-card led-glow bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-5">
+                                <div class="led-strip -mx-5 -mt-5 mb-4"></div>
                                 <div class="flex items-center justify-between gap-4 border-b border-slate-100 pb-3">
                                     <div>
                                         <h2 class="text-base font-extrabold text-slate-900">Warsztat Kodowania i Dekodowania</h2>
@@ -965,192 +1113,55 @@
                                         <span class="mt-1 text-[8px] font-medium text-slate-500">Węgiel</span>
                                     </div>
                                 </div>
-
                                 <div>
                                     <label class="block text-xs font-bold uppercase text-slate-500 mb-2">1. Wybierz system szyfrowania</label>
                                     <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
                                         ${["Kod 1", "Kod 2", ...(hasKod3 ? ["Kod 3"] : [])].map(p => `
-                                            <button onclick="setProto('${p}')" class="py-2 px-3.5 rounded-lg font-bold text-xs border transition ${state.proto === p ? 'text-white border-transparent shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}" style="${state.proto === p ? `background-color:${themeColor}` : ''}">
-                                                ${p} ${p === 'Kod 3' ? '✨' : ''}
-                                            </button>
+                                            <button onclick="setProto('${p}')" class="py-2 px-3.5 rounded-lg font-bold text-xs border transition ${state.proto === p ? 'text-white border-transparent shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}" style="${state.proto === p ? `background-color:${themeColor}` : ''}">${p} ${p === 'Kod 3' ? '✨' : ''}</button>
                                         `).join("")}
                                     </div>
                                 </div>
-
                                 <div>
                                     <label class="block text-xs font-bold uppercase text-slate-500 mb-2">2. Wybierz operację</label>
                                     <div class="grid grid-cols-2 gap-2">
                                         ${["Koduj", "Odkoduj"].map(m => `
-                                            <button onclick="setMode('${m}')" class="py-2 px-3.5 rounded-lg font-bold text-xs border transition ${state.mode === m ? 'text-white border-transparent shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}" style="${state.mode === m ? `background-color:${themeColor}` : ''}">
-                                                ${m}
-                                            </button>
+                                            <button onclick="setMode('${m}')" class="py-2 px-3.5 rounded-lg font-bold text-xs border transition ${state.mode === m ? 'text-white border-transparent shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}" style="${state.mode === m ? `background-color:${themeColor}` : ''}">${m}</button>
                                         `).join("")}
                                     </div>
                                 </div>
-
                                 <div>
                                     <label class="block text-xs font-bold uppercase text-slate-500 mb-2">3. Wprowadź tekst lub kod</label>
                                     <div class="flex gap-2">
                                         <input type="text" id="encoder-input" placeholder="${state.mode === 'Koduj' ? 'Np. Tajna wiadomość...' : 'Np. 15 8 7₁ ...'}" class="flex-1 px-3.5 py-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm font-medium">
-                                        <button onclick="processEncoder()" class="px-5 py-2.5 rounded-lg font-bold text-white shadow-xs transition hover:opacity-95 text-sm" style="background-color: ${btnColor}">
-                                            Wykonaj
-                                        </button>
+                                        <button onclick="processEncoder()" class="px-5 py-2.5 rounded-lg font-bold text-white shadow-xs transition hover:opacity-95 text-sm" style="background-color: ${btnColor}">Wykonaj</button>
                                     </div>
                                 </div>
-
                                 ${state.lastOutput ? `
                                     <div class="p-4 bg-slate-900 text-white rounded-xl border border-slate-800 space-y-2">
                                         <div class="flex justify-between items-center">
                                             <span class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Wynik operacji (${state.proto} • ${state.mode}):</span>
-                                            <button onclick="copyText('${state.lastOutput.replace(/'/g, "\\'")}')" class="px-2.5 py-1 bg-white/10 hover:bg-white/20 rounded-md text-xs font-semibold flex items-center gap-1.5 transition">
-                                                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Kopiuj wynik
-                                            </button>
+                                            <button onclick="copyText('${state.lastOutput.replace(/'/g, "\\'")}')" class="px-2.5 py-1 bg-white/10 hover:bg-white/20 rounded-md text-xs font-semibold flex items-center gap-1.5 transition"><i data-lucide="copy" class="w-3.5 h-3.5"></i> Kopiuj wynik</button>
                                         </div>
                                         <div class="text-lg sm:text-xl font-bold tracking-wide break-all font-mono text-emerald-400">${state.lastOutput}</div>
                                     </div>
                                 ` : ''}
-                            </div>
+                            </section>
                         ` : renderStaffChatSection(btnColor)}
 
-                        <div class="cyber-card bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3.5">
-                            <div class="flex items-center gap-2 border-b border-slate-100 pb-2.5">
-                                <i data-lucide="megaphone" class="w-4 h-4 text-blue-600"></i>
-                                <h2 class="font-bold text-base text-slate-900">Tablica Ogłoszeń</h2>
-                            </div>
-                            <div class="p-3.5 rounded-lg border-l-4 border-blue-600" style="background-color: ${annBg}; font-family: ${annFont}; font-size: ${annSize}px; color: #0f172a;">
-                                ${state.store.announcement}
-                            </div>
-
-                            ${isStaff ? `
-                                <details class="pt-1">
-                                    <summary class="text-xs font-bold text-slate-500 cursor-pointer hover:text-slate-800">Edytuj ogłoszenie (Kadra)</summary>
-                                    <div class="mt-3 space-y-3 p-3.5 bg-slate-50 rounded-lg border border-slate-200">
-                                        <textarea id="ann-text-input" rows="2" class="w-full p-2.5 border border-slate-300 rounded-lg text-xs outline-none focus:border-blue-500">${state.store.announcement}</textarea>
-                                        <div class="flex flex-wrap gap-2.5 items-center">
-                                            <select id="ann-font-input" class="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white">
-                                                <option value="sans-serif" ${annFont === 'sans-serif' ? 'selected' : ''}>Bezszeryfowa</option>
-                                                <option value="serif" ${annFont === 'serif' ? 'selected' : ''}>Szeryfowa</option>
-                                                <option value="monospace" ${annFont === 'monospace' ? 'selected' : ''}>Monospace</option>
-                                            </select>
-                                            <input type="number" id="ann-size-input" min="12" max="32" value="${annSize}" class="w-20 px-2 py-1.5 border border-slate-300 rounded-lg text-xs">
-                                            <input type="color" id="ann-bg-input" value="${annBg}" class="w-9 h-8 rounded cursor-pointer border border-slate-300">
-                                            <button onclick="saveAnnouncement()" class="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg ml-auto transition">Zapisz ogłoszenie</button>
-                                        </div>
-                                    </div>
-                                </details>
-                            ` : ''}
-                        </div>
-
-                        <div class="cyber-card bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+                        <section class="cyber-card bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
                             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
                                 <h2 class="font-bold text-base text-slate-900">Społeczność i Opinie</h2>
-                                <button onclick="toggleLike()" class="px-3.5 py-1.5 rounded-lg font-bold text-xs flex items-center gap-1.5 border transition ${userProfile.has_liked ? 'bg-rose-50 text-rose-600 border-rose-200' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
-                                    <i data-lucide="heart" class="w-3.5 h-3.5 ${userProfile.has_liked ? 'fill-rose-600' : ''}"></i>
-                                    ${userProfile.has_liked ? 'Polubiono' : 'Polub stronę'} (${state.store.likes || 0})
-                                </button>
+                                <span class="px-3 py-1.5 rounded-lg border border-slate-200 bg-slate-50 text-xs font-bold text-slate-700">
+                                    <i data-lucide="heart" class="inline w-3.5 h-3.5 text-rose-500"></i> ${state.store.likes || 0} polubień
+                                </span>
                             </div>
-
                             <form id="comment-form" class="flex gap-2">
                                 <input type="text" id="comment-input" placeholder="Napisz komentarz o stronie..." class="flex-1 px-3.5 py-2 rounded-lg border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-blue-500">
                                 <button type="submit" class="px-4 py-2 rounded-lg font-bold text-white text-xs shadow-xs" style="background-color: ${btnColor}">Dodaj</button>
                             </form>
-
-                            <div class="space-y-2 max-h-64 overflow-y-auto">
-                                ${commentsHtml}
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="lg:col-span-5 space-y-5">
-                        <div class="cyber-card bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
-                            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                                <h2 class="font-bold text-sm text-slate-900 flex items-center gap-2">
-                                    <i data-lucide="history" class="w-4 h-4 text-slate-500"></i> Historia operacji
-                                </h2>
-                                <button onclick="clearHistory()" class="text-xs text-rose-600 hover:underline font-semibold">Wyczyść</button>
-                            </div>
-                            <div class="space-y-2 max-h-52 overflow-y-auto">
-                                ${historyHtml}
-                            </div>
-                        </div>
-
-                        <div class="cyber-card bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
-                            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
-                                <h2 class="font-bold text-sm text-slate-900 flex items-center gap-2">
-                                    <i data-lucide="notebook-pen" class="w-4 h-4 text-slate-500"></i> Prywatny Notatnik
-                                </h2>
-                                <span class="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded font-semibold">Auto-zapis</span>
-                            </div>
-                            <textarea id="notepad-area" rows="4" placeholder="Zapisz swoje notatki lub tajne kody..." class="w-full p-3 rounded-lg border border-slate-200 bg-amber-50/40 text-xs outline-none focus:border-blue-400">${userProfile.notepad || ''}</textarea>
-                        </div>
-
-                        <div class="cyber-card bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
-                            <div class="flex items-center justify-between">
-                                <h2 class="font-bold text-sm text-slate-900 flex items-center gap-2">
-                                    <i data-lucide="life-buoy" class="w-4 h-4 text-blue-600"></i> Centrum Pomocy (Support)
-                                </h2>
-                                <button onclick="toggleSupport()" class="text-xs font-bold px-3 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg transition">
-                                    ${state.supportOpen ? 'Zwiń' : 'Otwórz'}
-                                </button>
-                            </div>
-                            ${state.supportOpen ? renderSupportSection(isStaff, btnColor) : `<p class="text-xs text-slate-400">Kliknij „Otwórz”, aby skontaktować się z administracją.</p>`}
-                        </div>
-
-                        <div class="cyber-card bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
-                            <h2 class="font-bold text-sm text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-2.5">
-                                <i data-lucide="settings" class="w-4 h-4 text-slate-500"></i> Ustawienia Konta i Wyglądu
-                            </h2>
-
-                            <div class="p-3 bg-slate-50 rounded-lg border border-slate-200 text-xs space-y-1">
-                                <div class="text-slate-500">Twój osobisty Kod Bezpieczeństwa (do resetu hasła):</div>
-                                <div class="font-mono text-sm font-extrabold text-indigo-600 select-all">${mySecCode}</div>
-                            </div>
-
-                            <div class="space-y-1.5">
-                                <label class="block text-xs font-bold text-slate-600">Twój podpis (Nick)</label>
-                                <div class="flex gap-2">
-                                    <input type="text" id="nick-input" value="${userProfile.saved_nick || ''}" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:border-blue-500">
-                                    <button onclick="updateNick()" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-lg transition">Zapisz</button>
-                                </div>
-                            </div>
-
-                            <div class="space-y-1.5">
-                                <label class="block text-xs font-bold text-slate-600">Hasło konta</label>
-                                <div class="flex gap-2">
-                                    <input type="password" id="new-pass-input" placeholder="${userProfile.password ? 'Zmień hasło...' : 'Ustaw nowe hasło...'}" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:border-blue-500">
-                                    <button onclick="updatePassword()" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg transition">Ustaw</button>
-                                    ${userProfile.password ? `<button onclick="removePassword()" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold rounded-lg transition">Usuń</button>` : ''}
-                                </div>
-                            </div>
-
-                            <div class="space-y-2 border-t border-slate-100 pt-3">
-                                <label class="block text-xs font-bold text-slate-600">Motyw wizualny</label>
-                                <div class="grid grid-cols-2 gap-2">
-                                    <button id="jasna" type="button" onclick="setVisualPreset('jasna')" class="py-2 rounded-lg border text-xs font-bold transition ${visualPreset === 'jasna' ? 'text-white border-transparent shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200'}" style="${visualPreset === 'jasna' ? `background-color:${themeColor}` : ''}">Jasna</button>
-                                    <button id="ciemna" type="button" onclick="setVisualPreset('ciemna')" class="py-2 rounded-lg border text-xs font-bold transition ${visualPreset === 'ciemna' ? 'text-white border-transparent shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200'}" style="${visualPreset === 'ciemna' ? `background-color:${themeColor}` : ''}">Ciemna</button>
-                                    <button id="jesienna" type="button" onclick="setVisualPreset('jesienna')" class="py-2 rounded-lg border text-xs font-bold transition ${visualPreset === 'jesienna' ? 'text-white border-transparent shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200'}" style="${visualPreset === 'jesienna' ? `background-color:${themeColor}` : ''}">Jesienna</button>
-                                    <button id="fioletowa" type="button" onclick="setVisualPreset('fioletowa')" class="py-2 rounded-lg border text-xs font-bold transition ${visualPreset === 'fioletowa' ? 'text-white border-transparent shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200'}" style="${visualPreset === 'fioletowa' ? `background-color:${themeColor}` : ''}">Fioletowa</button>
-                                </div>
-                            </div>
-
-                            <div class="grid grid-cols-3 gap-2 pt-1">
-                                <div>
-                                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Akcent</label>
-                                    <input type="color" id="pick-theme" value="${themeColor}" class="w-full h-8 rounded cursor-pointer border border-slate-300">
-                                </div>
-                                <div>
-                                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Tło</label>
-                                    <input type="color" id="pick-bg" value="${bgColor}" class="w-full h-8 rounded cursor-pointer border border-slate-300">
-                                </div>
-                                <div>
-                                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Przyciski</label>
-                                    <input type="color" id="pick-btn" value="${btnColor}" class="w-full h-8 rounded cursor-pointer border border-slate-300">
-                                </div>
-                            </div>
-                        </div>
-
-                        ${isStaff ? renderAdminPanel(isAdmin, isRealRootAdmin) : ''}
-                    </div>
+                            <div class="space-y-2 max-h-64 overflow-y-auto">${commentsHtml}</div>
+                        </section>
+                    </main>
                 </div>
             `;
 
@@ -1174,7 +1185,7 @@
             }).join("") || `<p class="text-xs text-slate-400 text-center py-8">Brak wiadomości na czacie kadry.</p>`;
 
             return `
-                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                <div class="cyber-card led-glow bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
                     <div class="flex justify-between items-center">
                         <h2 class="font-bold text-lg">Prywatny Kanał Staffu</h2>
                         <button onclick="clearStaffChat()" class="text-xs text-rose-600 font-semibold hover:underline">Wyczyść czat</button>
@@ -1234,7 +1245,7 @@
 
         function renderAdminPanel(isAdmin, isRealRootAdmin) {
             return `
-                <div class="bg-white p-6 rounded-2xl shadow-sm border-2 border-indigo-100 space-y-4">
+                <div class="cyber-card bg-white p-6 rounded-2xl shadow-sm border-2 border-indigo-100 space-y-4">
                     <h2 class="font-bold text-base text-indigo-900 flex items-center gap-2">
                         <i data-lucide="shield" class="w-4 h-4 text-indigo-600"></i> Panel Zarządzania Systemem
                     </h2>
