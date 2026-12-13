@@ -1217,6 +1217,7 @@
           acc.password_hash = await sha256Hex(`${acc.normalized_code}:${payload.password}`);
           saveLocalCloudMirror(mirror);
           return { ok: true };
+        }
         if (action === "set_role" || action === "remove_role") {
           if (effectiveRole() !== "admin2") throw new Error("forbidden");
           const nextRole = action === "remove_role" ? "user" : payload.role;
@@ -2207,7 +2208,6 @@ create table if not exists public.recovery_codes (
       });
       await refreshAdminAccounts();
       notify("Usunięto rangę (przywrócono rolę user).");
-    }
     }
     async function refreshRecoveryCodes() {
       if(!selectedRecoveryAccount)return;
