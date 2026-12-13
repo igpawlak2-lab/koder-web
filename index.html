@@ -553,11 +553,6 @@
     function filterActiveAccounts(accounts, mirror = getLocalCloudMirror()) {
       return (accounts || []).filter(account => !isAccountMarkedDeleted(account, mirror));
     }
-    }
-
-    function saveLocalCloudMirror(mirror) {
-      localStorage.setItem("koder_device_mirror_v1", JSON.stringify(mirror));
-    }
 
     async function seedBuiltinTestAccounts() {
       const mirror = getLocalCloudMirror();
@@ -2312,3 +2307,4 @@ create table if not exists public.recovery_codes (
   </script>
 </body>
 </html>
+
