@@ -739,6 +739,8 @@
       }];
       saveLocalCloudMirror(mirror);
       return { recoveryCode };
+    }
+
     async function signInWithAccountCode(accountCode, password, secondPassword = "") {
       const normalized = normalizeAccountCode(accountCode);
       if (!normalized) throw new Error("invalid_account_code");
@@ -1858,6 +1860,12 @@ create table if not exists public.recovery_codes (
           </div>`}
           <button class="btn btn-primary" type="submit" style="width:100%;margin-top:3px;">${register?"Utwórz konto":"Zaloguj się"} ${icon(register?"user-plus":"arrow-right",15)}</button>
         </form>
+        <div style="margin-top:14px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button type="button" id="auth-switch" class="btn btn-secondary btn-small">${register?"Mam już konto — zaloguj":"Nie masz konta — zarejestruj"}</button>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            ${BUILTIN_TEST_ACCOUNTS.map(acc=>`<button type="button" class="btn btn-secondary btn-small" data-fill-test-account="${escapeHtml(acc.account_code)}">${escapeHtml(acc.role)}</button>`).join("")}
+          </div>
+        </div>`);
       document.querySelectorAll("[data-emergency-preset]").forEach(btn=>btn.addEventListener("click",()=>{
         pendingEmergencyAccountCode=btn.dataset.emergencyPreset||"";
         openAuth("login");
