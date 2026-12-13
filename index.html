@@ -236,6 +236,8 @@
     const CLOUD_STATE_CHANNEL = "koder-global-sync";
     const STORAGE_KEY = "koder_app_v1";
     const SESSION_KEY = "koder_session";
+    const JONS_FILE_PATH = "./jons.json";
+    const JONS_SNAPSHOT_KEY = "koder_jons_snapshot_v1";
     const RESERVED_ACCOUNT_CODES = Object.freeze(["admin2","kody"]);
     const ACCOUNT_RESET_KEY = "koder_account_reset_v1";
     const TEST_ACCOUNT_TTL = 20 * 60 * 1000;
@@ -540,49 +542,49 @@
         recoveryCodes: mirror?.recoveryCodes || {}
       };
       localStorage.setItem("koder_device_mirror_v1", JSON.stringify(normalizedMirror));
+      try {
+        localStorage.setItem(JONS_SNAPSHOT_KEY, JSON.stringify({
+          version: 1,
+          updatedAt: new Date().toISOString(),
+          accounts: normalizedMirror.accounts,
+          deletedAccountCodes: normalizedMirror.deletedAccountCodes,
+          deletedAccountIds: normalizedMirror.deletedAccountIds
+        }));
+      } catch {}
     }
 
-    function isAccountMarkedDeleted(account, mirror = getLocalCloudMirror()) {
-      if (!account) return false;
-      const deletedCodes = new Set((mirror?.deletedAccountCodes || []).map(code => normalizeAccountCode(code)).filter(Boolean));
-      const deletedIds = new Set((mirror?.deletedAccountIds || []).filter(Boolean));
-      const normCode = normalizeAccountCode(account.account_code || account.normalized_code || "");
-      return Boolean((normCode && deletedCodes.has(normCode)) || (account.id && deletedIds.has(account.id)));
-    }
-
-    function filterActiveAccounts(accounts, mirror = getLocalCloudMirror()) {
-      return (accounts || []).filter(account => !isAccountMarkedDeleted(account, mirror));
-    }
-
-    async function seedBuiltinTestAccounts() {
-      const mirror = getLocalCloudMirror();
-      mirror.accounts = mirror.accounts || {};
-      mirror.recoveryCodes = mirror.recoveryCodes || {};
-      let changed = false;
-
-      for (const preset of BUILTIN_TEST_ACCOUNTS) {
-        if (!mirror.accounts[preset.normalized_code]) {
-          mirror.accounts[preset.normalized_code] = {
-            ...buildDefaultProfile(preset.id, preset.account_code, preset.display_name, preset.role),
-            password_hash: await sha256Hex(`${preset.normalized_code}:${preset.password}`),
-            history: [
-              {
-                id: `seed-${preset.id}-1`,
-                protocol: preset.role === "user" ? 1 : 3,
-                mode: "encode",
-                source: `Konto testowe ${preset.display_name}`,
-                output: encodeText("KODER", preset.role === "user" ? 1 : 3),
-                createdAt: Date.now() - 60000
-              }
-            ],
-            notepad: `Notatka testowa dla konta ${preset.account_code} (${preset.role}).`
-          };
-          changed = true;
+    async function loadJonsAccountsSeed() {
+      try {
+        const res = await fetch(JONS_FILE_PATH, { cache: "no-store" });
+        if (!res.ok) return;
+        const json = await res.json();
+        if (!json || typeof json !== "object") return;
+        const mirror = getLocalCloudMirror();
+        mirror.accounts = mirror.accounts || {};
+        mirror.deletedAccountCodes = Array.from(new Set([
+          ...(mirror.deletedAccountCodes || []),
+          ...((json.deletedAccountCodes || []).map(c => normalizeAccountCode(c)).filter(Boolean))
+        ]));
+        mirror.deletedAccountIds = Array.from(new Set([
+          ...(mirror.deletedAccountIds || []),
+          ...(json.deletedAccountIds || []).filter(Boolean)
+        ]));
+        const incomingAccounts = json.accounts && typeof json.accounts === "object" ? json.accounts : {};
+        for (const [key, acc] of Object.entries(incomingAccounts)) {
+          const norm = normalizeAccountCode(acc?.account_code || acc?.normalized_code || key);
+          if (!norm || isAccountMarkedDeleted({ ...acc, normalized_code: norm }, mirror)) continue;
+          if (!mirror.accounts[norm]) {
+            const seedPreset = BUILTIN_TEST_ACCOUNTS.find(p => p.normalized_code === norm);
+            mirror.accounts[norm] = {
+              ...acc,
+              normalized_code: norm,
+              password_hash: acc.password_hash || (seedPreset ? await sha256Hex(`${norm}:${seedPreset.password}`) : "")
+            };
+          }
         }
-      }
-
-      if (changed) {
         saveLocalCloudMirror(mirror);
+      } catch (err) {
+        console.warn("Nie udało się wczytać pliku jons.json:", err);
       }
     }
 
@@ -2389,6 +2391,7 @@ create table if not exists public.recovery_codes (
       } catch {}
       try {
         await seedBuiltinTestAccounts();
+        await loadJonsAccountsSeed();
       } catch (error) {
         console.warn("Błąd inicjalizacji kont testowych:", error);
       }
