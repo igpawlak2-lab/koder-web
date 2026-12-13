@@ -114,6 +114,103 @@
       .periodic-grid { min-width:590px; gap:3px; }
       .element-cell { min-height:40px; }
     }
+    .sidebar { position:sticky; top:0; height:100vh; align-self:start; }
+    .right-rail { position:sticky; top:0; align-self:start; max-height:100vh; overflow:auto; }
+    .cyber-card {
+      background:var(--panel);
+      border:1px solid var(--line);
+      backdrop-filter:blur(18px);
+      -webkit-backdrop-filter:blur(18px);
+      box-shadow:0 10px 24px rgba(15,23,42,.06),inset 0 1px 0 rgba(255,255,255,.07);
+    }
+    .led-glow {
+      position:relative;
+      box-shadow:
+        0 0 0 1px color-mix(in srgb,var(--led-color,#38BDF8) 44%,transparent),
+        0 0 20px color-mix(in srgb,var(--led-color,#38BDF8) 18%,transparent),
+        inset 0 0 14px color-mix(in srgb,var(--led-color,#38BDF8) 9%,transparent);
+    }
+    .led-strip {
+      height:3px;
+      border-radius:999px;
+      background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--led-color,#38BDF8) 35%,transparent),var(--led-color,#38BDF8),#fff,var(--led-color,#38BDF8),transparent);
+      background-size:200% 100%;
+      box-shadow:0 0 14px color-mix(in srgb,var(--led-color,#38BDF8) 45%,transparent);
+      animation:ledPulse 4s ease-in-out infinite;
+    }
+    @keyframes ledPulse {
+      0%,100% { background-position:0% 50%; opacity:.65; }
+      50% { background-position:100% 50%; opacity:1; }
+    }
+    .periodic-card {
+      background:linear-gradient(145deg,#fff 0%,#eff6ff 100%);
+      border:1px solid #bfdbfe;
+      box-shadow:0 4px 10px rgba(37,99,235,.10),inset 0 1px 0 rgba(255,255,255,.95);
+    }
+    .preset-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:7px; }
+    .preset-button {
+      padding:9px 10px; border:1px solid var(--line); border-radius:10px;
+      color:var(--muted); background:rgba(148,163,184,.06); font-size:11px; font-weight:700;
+      transition:background .16s,border-color .16s,color .16s;
+    }
+    .preset-button:hover { border-color:var(--led-color); }
+    .preset-button.active { color:var(--button-text); background:var(--button); border-color:transparent; }
+    body[data-preset="jasna"] {
+      color-scheme:light; color:#172235;
+      --bg:#f4f6f9; --panel:rgba(255,255,255,.82); --panel-strong:#fff;
+      --line:rgba(43,59,80,.15); --muted:#5e6d80; --accent:#2563EB; --accent-2:#1d4ed8;
+      --button:#10B981; --button-text:#071510;
+      background-image:radial-gradient(900px circle at 8% 0%,rgba(37,99,235,.11),transparent 42%),radial-gradient(900px circle at 100% 12%,rgba(16,185,129,.10),transparent 40%),radial-gradient(#cbd5e1 .75px,transparent .75px);
+      background-size:auto,auto,20px 20px;
+    }
+    body[data-preset="ciemna"] {
+      color-scheme:dark; color:#e2e8f0;
+      --bg:#0b1120; --panel:rgba(15,23,42,.86); --panel-strong:#111c30;
+      --line:rgba(148,163,184,.18); --muted:#94a3b8; --accent:#38BDF8; --accent-2:#7dd3fc;
+      --button:#10B981; --button-text:#071510;
+      background-image:radial-gradient(900px circle at 8% 0%,rgba(56,189,248,.12),transparent 42%),radial-gradient(900px circle at 100% 12%,rgba(16,185,129,.10),transparent 40%),radial-gradient(#334155 .75px,transparent .75px);
+      background-size:auto,auto,20px 20px;
+    }
+    body[data-preset="jesienna"] {
+      color-scheme:light; color:#431407;
+      --bg:#fdf6ec; --panel:rgba(255,251,245,.84); --panel-strong:#fff7ed;
+      --line:rgba(154,75,31,.18); --muted:#8a5a3b; --accent:#EA580C; --accent-2:#c2410c;
+      --button:#D97706; --button-text:#fff;
+      background-image:radial-gradient(900px circle at 8% 0%,rgba(234,88,12,.12),transparent 42%),radial-gradient(900px circle at 100% 12%,rgba(217,119,6,.10),transparent 40%),radial-gradient(#fed7aa .75px,transparent .75px);
+      background-size:auto,auto,20px 20px;
+    }
+    body[data-preset="fioletowa"] {
+      color-scheme:light; color:#2e1065;
+      --bg:#f5f0ff; --panel:rgba(252,250,255,.84); --panel-strong:#faf5ff;
+      --line:rgba(109,40,217,.16); --muted:#6b5b86; --accent:#9333EA; --accent-2:#7E22CE;
+      --button:#7E22CE; --button-text:#fff;
+      background-image:radial-gradient(900px circle at 8% 0%,rgba(147,51,234,.12),transparent 42%),radial-gradient(900px circle at 100% 12%,rgba(126,34,206,.10),transparent 40%),radial-gradient(#ddd6fe .75px,transparent .75px);
+      background-size:auto,auto,20px 20px;
+    }
+    body[data-preset="jasna"] .text-white,
+    body[data-preset="jesienna"] .text-white,
+    body[data-preset="fioletowa"] .text-white { color:#172235 !important; }
+    body[data-preset="jasna"] .nav-item:hover,body[data-preset="jasna"] .nav-item.active,
+    body[data-preset="jesienna"] .nav-item:hover,body[data-preset="jesienna"] .nav-item.active,
+    body[data-preset="fioletowa"] .nav-item:hover,body[data-preset="fioletowa"] .nav-item.active { color:var(--accent-2); background:color-mix(in srgb,var(--accent) 11%,transparent); }
+    body[data-preset="jasna"] .element-cell .symbol { color:#087a61; }
+    body[data-preset="jesienna"] .element-cell .symbol { color:#9a3412; }
+    body[data-preset="fioletowa"] .element-cell .symbol { color:#6b21a8; }
+    body[data-preset="jasna"] .btn-danger,body[data-preset="jesienna"] .btn-danger,body[data-preset="fioletowa"] .btn-danger { color:#be123c; }
+    body[data-preset="jasna"] input,body[data-preset="jasna"] textarea,body[data-preset="jasna"] select,
+    body[data-preset="jesienna"] input,body[data-preset="jesienna"] textarea,body[data-preset="jesienna"] select,
+    body[data-preset="fioletowa"] input,body[data-preset="fioletowa"] textarea,body[data-preset="fioletowa"] select { color:#172235; }
+    body[data-preset="jasna"] .input,body[data-preset="jasna"] .select,body[data-preset="jasna"] .textarea,
+    body[data-preset="jesienna"] .input,body[data-preset="jesienna"] .select,body[data-preset="jesienna"] .textarea,
+    body[data-preset="fioletowa"] .input,body[data-preset="fioletowa"] .select,body[data-preset="fioletowa"] .textarea { background:var(--panel-strong); border-color:var(--line); }
+    body[data-preset="jasna"] .periodic-card { color:#172235; }
+    body[data-preset="ciemna"] .periodic-card {
+      color:#e2e8f0; background:linear-gradient(145deg,#1e293b 0%,#172554 100%);
+      border-color:#475569; box-shadow:0 4px 12px rgba(2,6,23,.35),inset 0 1px 0 rgba(148,163,184,.12);
+    }
+    body[data-preset="jesienna"] .periodic-card { background:linear-gradient(145deg,#fff7ed 0%,#ffedd5 100%); border-color:#fdba74; }
+    body[data-preset="fioletowa"] .periodic-card { background:linear-gradient(145deg,#faf5ff 0%,#ede9fe 100%); border-color:#c4b5fd; }
+    body[data-preset="jasna"] .mobile-nav,body[data-preset="jesienna"] .mobile-nav,body[data-preset="fioletowa"] .mobile-nav { background:rgba(255,255,255,.94); }
   </style>
 </head>
 <body>
@@ -126,6 +223,14 @@
     const STORAGE_KEY = "koder_app_v1";
     const SESSION_KEY = "koder_session";
     const TEST_ACCOUNT_TTL = 20 * 60 * 1000;
+    const VISUAL_PRESETS = {
+      jasna: { theme:"#2563EB", background:"#f4f6f9", button:"#10B981", buttonText:"#071510" },
+      ciemna: { theme:"#38BDF8", background:"#0b1120", button:"#10B981", buttonText:"#071510" },
+      jesienna: { theme:"#EA580C", background:"#fdf6ec", button:"#D97706", buttonText:"#fff" },
+      fioletowa: { theme:"#9333EA", background:"#f5f0ff", button:"#7E22CE", buttonText:"#fff" }
+    };
+    const BACKGROUND_PRESETS = { midnight:"ciemna", violet:"fioletowa", forest:"jesienna", light:"jasna" };
+    const PRESET_BACKGROUNDS = { jasna:"light", ciemna:"midnight", jesienna:"forest", fioletowa:"violet" };
     const ATOMIC_ORDER = "H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og".split(" ");
     const ATOMIC_NUMBER = new Map(ATOMIC_ORDER.map((symbol,index)=>[symbol,index+1]));
     const ELEMENTS = [
@@ -147,18 +252,30 @@
     let selectedProtocol = 1;
     let selectedMode = "encode";
     let historyFilter = "all";
+    let supportOpen = false;
 
     function defaultState() {
       return {
         users: [], comments: [], staffMessages: [], supportMessages: [], announcement: "",
-        preferences: { background:"midnight", button:"#72dfbf" },
+        preferences: { background:"midnight", visualPreset:"ciemna", themeColor:"#38BDF8", backgroundColor:"#0b1120", button:"#10B981" },
         loginEvents: [], roleEmulation: null
       };
     }
     function loadState() {
       try {
         const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
-        return saved && typeof saved === "object" ? { ...defaultState(), ...saved, preferences:{...defaultState().preferences,...(saved.preferences || {})} } : defaultState();
+        if (!saved || typeof saved !== "object") return defaultState();
+        const defaults = defaultState();
+        const savedPreferences = saved.preferences || {};
+        const preferences = { ...defaults.preferences, ...savedPreferences };
+        if (!Object.prototype.hasOwnProperty.call(savedPreferences,"visualPreset")) {
+          preferences.visualPreset = BACKGROUND_PRESETS[savedPreferences.background] || defaults.preferences.visualPreset;
+        }
+        const preset = VISUAL_PRESETS[preferences.visualPreset] || VISUAL_PRESETS.ciemna;
+        if (!Object.prototype.hasOwnProperty.call(savedPreferences,"themeColor")) preferences.themeColor = preset.theme;
+        if (!Object.prototype.hasOwnProperty.call(savedPreferences,"backgroundColor")) preferences.backgroundColor = preset.background;
+        if (!Object.prototype.hasOwnProperty.call(savedPreferences,"button")) preferences.button = preset.button;
+        return { ...defaults, ...saved, preferences };
       } catch (error) {
         console.error("Nie udało się odczytać danych KODER:", error);
         return defaultState();
@@ -256,9 +373,57 @@
       root.appendChild(toast);
       setTimeout(() => toast.remove(), 3200);
     }
+    function getVisualSettings() {
+      const user = currentUser();
+      const savedPreset = user?.visual_preset || state.preferences.visualPreset || BACKGROUND_PRESETS[state.preferences.background] || "ciemna";
+      const preset = VISUAL_PRESETS[savedPreset] ? savedPreset : "ciemna";
+      const palette = VISUAL_PRESETS[preset];
+      return {
+        user, preset, palette,
+        theme: user?.theme_color || state.preferences.themeColor || palette.theme,
+        background: user?.bg_color || state.preferences.backgroundColor || palette.background,
+        button: user?.clear_btn_color || state.preferences.button || palette.button
+      };
+    }
     function applyPreferences() {
-      document.body.dataset.background = state.preferences.background || "midnight";
-      document.documentElement.style.setProperty("--button", state.preferences.button || "#72dfbf");
+      const visual = getVisualSettings();
+      document.body.dataset.preset = visual.preset;
+      document.body.dataset.background = PRESET_BACKGROUNDS[visual.preset];
+      document.body.style.setProperty("--led-color",visual.theme);
+      document.body.style.setProperty("--accent",visual.theme);
+      document.body.style.setProperty("--bg",visual.background);
+      document.body.style.setProperty("--button",visual.button);
+      document.body.style.setProperty("--button-text",visual.palette.buttonText);
+      document.body.style.backgroundColor = visual.background;
+    }
+    function setVisualPreset(presetName) {
+      const palette = VISUAL_PRESETS[presetName];
+      if (!palette) return;
+      const user = currentUser();
+      const background = PRESET_BACKGROUNDS[presetName];
+      if (user) {
+        user.visual_preset = presetName;
+        user.theme_color = palette.theme;
+        user.bg_color = palette.background;
+        user.clear_btn_color = palette.button;
+      } else {
+        state.preferences.visualPreset = presetName;
+        state.preferences.background = background;
+        state.preferences.themeColor = palette.theme;
+        state.preferences.backgroundColor = palette.background;
+        state.preferences.button = palette.button;
+      }
+      saveState();
+      render();
+      notify(`Zastosowano motyw: ${presetName}.`);
+    }
+    function updateVisualColor(field, value) {
+      const user = currentUser();
+      const profileField = { themeColor:"theme_color", backgroundColor:"bg_color", button:"clear_btn_color" }[field];
+      if (user) user[profileField] = value;
+      else state.preferences[field] = value;
+      saveState();
+      applyPreferences();
     }
     function icon(name, size = 17) { return `<i data-lucide="${name}" width="${size}" height="${size}"></i>`; }
     function render() {
@@ -266,6 +431,7 @@
       const user = currentUser();
       const name = user?.name || "Gość";
       const role = effectiveRole();
+      const liked = user && state.comments.some(item=>item.type==="like"&&item.userId===user.id);
       const navItems = [
         ["koder","scan-text","KODER"], ["historia","history","Historia"], ["notatnik","notebook-pen","Notatnik"],
         ["spolecznosc","users-round","Społeczność"], ["wsparcie","life-buoy","Centrum pomocy"], ["ustawienia","settings-2","Ustawienia"]
@@ -282,7 +448,7 @@
             <nav style="display:grid;gap:3px;">${sidebarNav}${role==="VIP"||isAdmin()?`<button class="nav-item ${activeTab==="vip"?"active":""}" data-tab="vip">${icon("crown",17)}<span>Pracownia VIP</span></button>`:""}</nav>
             ${isStaff()?`<div class="eyebrow" style="padding:25px 12px 10px;">Panel zespołu</div><nav style="display:grid;gap:3px;">
               <button class="nav-item ${activeTab==="staff"?"active":""}" data-tab="staff">${icon("messages-square")}<span>Czat zespołu</span></button>
-              <button class="nav-item ${activeTab==="admin"?"active":""}" data-tab="admin">${icon("shield-check")}<span>Panel administracyjny</span></button>
+              ${isAdmin()?`<button class="nav-item ${activeTab==="admin"?"active":""}" data-tab="admin">${icon("shield-check")}<span>Panel administracyjny</span></button>`:""}
             </nav>`:""}
             <div style="position:absolute;bottom:20px;left:22px;right:16px;" class="hide-mobile">
               <div class="glass" style="padding:13px;display:flex;align-items:center;gap:10px;">
@@ -293,7 +459,7 @@
             </div>
           </aside>
           <main class="main-content" style="min-width:0;padding:27px clamp(16px,3vw,42px) 36px;">
-            <header style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:30px;">
+            <header class="cyber-card led-glow" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;padding:13px 15px;border-radius:16px;">
               <div><div class="muted" style="font-size:11px;">Twoja przestrzeń robocza</div><div style="font-size:14px;font-weight:700;margin-top:4px;">Witaj${user?`, ${escapeHtml(name)}`:""} 👋</div></div>
               <div class="header-actions" style="display:flex;align-items:center;gap:9px;">
                 ${state.roleEmulation?`<span class="pill" style="color:#fbbf24;">Tryb: ${escapeHtml(state.roleEmulation)}</span><button class="btn btn-secondary btn-small" data-action="stop-emulation">Wyłącz</button>`:""}
@@ -301,7 +467,8 @@
                 <button class="btn btn-primary btn-small" data-action="register">${icon("user-plus",14)} <span class="hide-mobile">Dołącz do KODER</span></button>
               </div>
             </header>
-            ${state.announcement?`<div class="glass" style="display:flex;gap:11px;align-items:flex-start;padding:13px 15px;margin-bottom:22px;border-color:rgba(120,168,255,.25);">${icon("megaphone",17)}<div style="font-size:12px;line-height:1.6;">${escapeHtml(state.announcement)}</div></div>`:""}
+            <div class="led-strip" style="margin:-18px 0 23px;"></div>
+            ${state.announcement?`<div class="glass cyber-card" style="display:flex;gap:11px;align-items:flex-start;padding:13px 15px;margin-bottom:22px;border-color:rgba(120,168,255,.25);">${icon("megaphone",17)}<div style="font-size:12px;line-height:1.6;">${escapeHtml(state.announcement)}</div></div>`:""}
             <div id="page-content">${renderPage()}</div>
           </main>
           <aside class="right-rail" style="padding:25px 18px 22px 0;">
@@ -314,14 +481,19 @@
               <div style="display:flex;align-items:center;gap:8px;margin-bottom:11px;">${icon("lightbulb",16)}<div style="font-size:12px;font-weight:800;">Wskazówka</div></div>
               <p class="muted" style="font-size:11px;line-height:1.7;margin:0;">W Kodzie 1 cyfra przy symbolu wskazuje literę: <b>1</b> — pierwsza, <b>2</b> — druga. Litera J jest zapisywana jako I, a Q używa kodu technicznego.</p>
             </div>
-            <div class="card" style="padding:17px;">
+            <div class="card cyber-card" style="padding:17px;margin-bottom:14px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;"><div style="font-size:12px;font-weight:800;">Wesprzyj KODER</div><span class="pill">${state.comments.filter(item=>item.type==="like").length} polubień</span></div>
+              <p class="muted" style="font-size:11px;line-height:1.6;">${user?"Twoje wsparcie pomaga rozwijać projekt.":"Zaloguj się, aby polubić projekt."}</p>
+              <button class="btn btn-primary btn-small" data-action="like" style="width:100%;">${icon("heart",13)} ${liked?"Cofnij polubienie":"Polub KODER"}</button>
+            </div>
+            <div class="card cyber-card led-glow" style="padding:17px;">
               <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;"><div style="font-size:12px;font-weight:800;">Centrum pomocy</div><span class="pill">online</span></div>
-              <p class="muted" style="font-size:11px;line-height:1.6;">Masz pytanie albo sugestię? Napisz do zespołu KODER.</p>
-              <button class="btn btn-secondary btn-small" data-tab="wsparcie" style="width:100%;margin-top:5px;">Napisz do nas ${icon("arrow-up-right",13)}</button>
+              <p class="muted" style="font-size:11px;line-height:1.6;">${supportOpen?"Formularz wsparcia jest otwarty w obszarze roboczym.":"Masz pytanie albo sugestię? Napisz do zespołu KODER."}</p>
+              <button class="btn btn-secondary btn-small" data-action="toggle-support" style="width:100%;margin-top:5px;">${supportOpen?"Zamknij centrum pomocy":"Otwórz centrum pomocy"} ${icon(supportOpen?"chevron-up":"arrow-up-right",13)}</button>
             </div>
           </aside>
         </div>
-        <nav class="mobile-nav">${mobileNav}${role==="VIP"||isAdmin()?`<button class="nav-item ${activeTab==="vip"?"active":""}" data-tab="vip">${icon("crown",17)}<span>VIP</span></button>`:""}${isStaff()?`<button class="nav-item" data-tab="admin">${icon("shield-check",17)}<span>Admin</span></button>`:""}</nav>`;
+        <nav class="mobile-nav">${mobileNav}${role==="VIP"||isAdmin()?`<button class="nav-item ${activeTab==="vip"?"active":""}" data-tab="vip">${icon("crown",17)}<span>VIP</span></button>`:""}${isStaff()?`<button class="nav-item ${activeTab==="staff"?"active":""}" data-tab="staff">${icon("messages-square",17)}<span>Zespół</span></button>`:""}${isAdmin()?`<button class="nav-item ${activeTab==="admin"?"active":""}" data-tab="admin">${icon("shield-check",17)}<span>Admin</span></button>`:""}</nav>`;
       bindGlobalEvents();
       renderIcons();
     }
@@ -333,8 +505,8 @@
         case "wsparcie": return renderSupport();
         case "ustawienia": return renderSettings();
         case "vip": return renderVip();
-        case "staff": return renderStaff();
-        case "admin": return renderAdmin();
+        case "staff": return isStaff()?renderStaff():loginPrompt("Czat zespołu jest dostępny wyłącznie dla moderatorów i administratorów.");
+        case "admin": return isAdmin()?renderAdmin():loginPrompt("Panel administracyjny jest dostępny wyłącznie dla administratorów.");
         default: return renderEncoder();
       }
     }
@@ -343,9 +515,13 @@
         <div class="eyebrow" style="margin-bottom:13px;">Szyfruj. Odkrywaj. Komunikuj się.</div>
         <h1 class="hero-title" style="margin:0;font-size:40px;line-height:1.1;letter-spacing:-.055em;font-weight:800;">Słowa zamień w <span style="color:var(--accent);">pierwiastki.</span></h1>
         <p class="muted" style="max-width:590px;margin:12px 0 23px;font-size:13px;line-height:1.7;">KODER wykorzystuje układ okresowy, by zamienić Twoje wiadomości w wyjątkowy szyfr chemiczny. Wybierz protokół i sprawdź, jak działa.</p>
-        <div class="card" style="padding:20px;margin-bottom:17px;">
-          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;">
-            <div><div style="font-size:14px;font-weight:800;">Twoja wiadomość</div><div class="muted" style="font-size:10px;margin-top:4px;">Wpisz tekst do zakodowania lub odszyfruj kod</div></div>
+        <div class="card cyber-card led-glow" style="padding:20px;margin-bottom:17px;">
+          <div class="led-strip" style="margin:-20px -20px 17px;"></div>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;">
+            <div><div style="font-size:14px;font-weight:800;">Warsztat Kodowania i Dekodowania</div><div class="muted" style="font-size:10px;margin-top:4px;">Twoja wiadomość — wpisz tekst do zakodowania lub odszyfruj kod</div></div>
+            <div class="periodic-card" title="Węgiel · liczba atomowa 6 · grupa 14" style="position:relative;display:grid;place-items:center;flex:0 0 56px;width:56px;height:56px;border-radius:13px;color:#0f172a;">
+              <span style="position:absolute;top:4px;left:6px;font-size:8px;color:#64748b;">6</span><span style="position:absolute;top:4px;right:6px;font-size:8px;color:#64748b;">14</span><span style="font-size:20px;font-weight:900;line-height:1;">C</span><span style="position:absolute;bottom:4px;font-size:7px;color:#64748b;">Węgiel</span>
+            </div>
             <div style="display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:11px;background:rgba(148,163,184,.04);">
               <button class="tab-button ${selectedMode==="encode"?"active":""}" data-mode="encode">${icon("sparkles",12)} Koduj</button>
               <button class="tab-button ${selectedMode==="decode"?"active":""}" data-mode="decode">${icon("key-round",12)} Dekoduj</button>
@@ -370,6 +546,7 @@
           <div class="periodic-wrap hide-scrollbar"><div class="periodic-grid">${renderPeriodicTable()}</div></div>
           <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px;"><span class="muted" style="display:flex;gap:5px;align-items:center;font-size:9px;"><span style="width:8px;height:8px;border-radius:2px;background:rgba(115,224,192,.4);"></span> Pierwiastki główne</span><span class="muted" style="display:flex;gap:5px;align-items:center;font-size:9px;"><span style="width:8px;height:8px;border-radius:2px;background:rgba(120,168,255,.5);"></span> Blok f (okresy 8 i 9)</span></div>
         </div>
+        ${renderCommunity()}
       </section>`;
     }
     function renderPeriodicTable() {
@@ -419,10 +596,21 @@
     let supportThreadId = null;
     function renderSettings() {
       const user=currentUser();
+      const visual=getVisualSettings();
+      const backgroundValue=PRESET_BACKGROUNDS[visual.preset];
       return `<div class="eyebrow">Personalizacja</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Ustawienia</h1><p class="muted" style="font-size:12px;margin:0 0 20px;">Dostosuj wygląd KODER do siebie.</p>
-        <div class="card" style="padding:17px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:12px;">Wygląd aplikacji</div><label class="label" for="background-select">Motyw tła</label><select class="select" id="background-select"><option value="midnight" ${state.preferences.background==="midnight"?"selected":""}>Nocny (domyślny)</option><option value="violet" ${state.preferences.background==="violet"?"selected":""}>Fioletowy</option><option value="forest" ${state.preferences.background==="forest"?"selected":""}>Leśny</option><option value="light" ${state.preferences.background==="light"?"selected":""}>Jasny</option></select><label class="label" for="button-color" style="margin-top:15px;">Kolor przycisków</label><div style="display:flex;align-items:center;gap:10px;"><input id="button-color" type="color" value="${escapeHtml(state.preferences.button||"#72dfbf")}" style="width:48px;height:38px;border:1px solid var(--line);border-radius:9px;background:transparent;padding:3px;"><span class="muted" style="font-size:11px;">Własny kolor akcentu</span></div></div>
-        ${user?`<div class="card" style="padding:17px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:12px;">Profil użytkownika</div><label class="label" for="profile-name">Nazwa</label><input id="profile-name" class="input" value="${escapeHtml(user.name)}" maxlength="32"><button class="btn btn-primary btn-small" data-action="save-profile" style="margin-top:10px;">${icon("save",13)} Zapisz profil</button><hr style="border:0;border-top:1px solid var(--line);margin:18px 0;"><label class="label" for="new-security">Zmień kod bezpieczeństwa</label><input id="new-security" class="input" inputmode="numeric" maxlength="8" placeholder="Nowy kod (min. 4 znaki)"><button class="btn btn-secondary btn-small" data-action="change-security" style="margin-top:10px;">Zaktualizuj kod</button></div><div class="card" style="padding:17px;"><div style="font-size:13px;font-weight:800;">Konto</div><p class="muted" style="font-size:11px;line-height:1.6;">Dane aplikacji przechowywane są lokalnie w tej przeglądarce. Nie są synchronizowane z serwerem.</p><button class="btn btn-danger btn-small" data-action="logout">${icon("log-out",13)} Wyloguj się</button></div>`:`<div class="card" style="padding:17px;"><div style="font-size:13px;font-weight:800;">Konto KODER</div><p class="muted" style="font-size:11px;">Zaloguj się, aby zapisać ustawienia i używać dodatkowych funkcji.</p><button class="btn btn-primary btn-small" data-action="login">Zaloguj się</button></div>`}
-      ${isStaff()?`<div class="card" style="padding:17px;margin-top:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:10px;">Panel bezpieczeństwa</div><button class="btn btn-secondary btn-small" data-action="security-panel">${icon("shield-alert",13)} Otwórz panel kodu bezpieczeństwa</button></div>`:""}`;
+        <div class="card cyber-card led-glow" style="padding:17px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:12px;">Motyw wizualny</div><div class="preset-grid">${[
+          ["jasna","Jasna"],["ciemna","Ciemna"],["jesienna","Jesienna"],["fioletowa","Fioletowa"]
+        ].map(([preset,label])=>`<button class="preset-button ${visual.preset===preset?"active":""}" data-visual-preset="${preset}" aria-pressed="${visual.preset===preset}">${label}</button>`).join("")}</div>
+          <label class="label" for="background-select" style="margin-top:15px;">Szybki wybór tła</label><select class="select" id="background-select"><option value="midnight" ${backgroundValue==="midnight"?"selected":""}>Ciemna</option><option value="violet" ${backgroundValue==="violet"?"selected":""}>Fioletowa</option><option value="forest" ${backgroundValue==="forest"?"selected":""}>Jesienna</option><option value="light" ${backgroundValue==="light"?"selected":""}>Jasna</option></select>
+          <div style="display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:9px;margin-top:15px;">
+            <div><label class="label" for="theme-color">Akcent</label><input id="theme-color" type="color" value="${escapeHtml(visual.theme)}" style="width:100%;height:38px;border:1px solid var(--line);border-radius:9px;background:transparent;padding:3px;"></div>
+            <div><label class="label" for="background-color">Tło</label><input id="background-color" type="color" value="${escapeHtml(visual.background)}" style="width:100%;height:38px;border:1px solid var(--line);border-radius:9px;background:transparent;padding:3px;"></div>
+            <div><label class="label" for="button-color">Przyciski</label><input id="button-color" type="color" value="${escapeHtml(visual.button)}" style="width:100%;height:38px;border:1px solid var(--line);border-radius:9px;background:transparent;padding:3px;"></div>
+          </div>
+        </div>
+        ${user?`<div class="card cyber-card" style="padding:17px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:12px;">Profil użytkownika</div><label class="label" for="profile-name">Nazwa</label><input id="profile-name" class="input" value="${escapeHtml(user.name)}" maxlength="32"><button class="btn btn-primary btn-small" data-action="save-profile" style="margin-top:10px;">${icon("save",13)} Zapisz profil</button><hr style="border:0;border-top:1px solid var(--line);margin:18px 0;"><label class="label" for="new-security">Zmień kod bezpieczeństwa</label><input id="new-security" class="input" inputmode="numeric" maxlength="8" placeholder="Nowy kod (min. 4 znaki)"><button class="btn btn-secondary btn-small" data-action="change-security" style="margin-top:10px;">Zaktualizuj kod</button></div><div class="card cyber-card" style="padding:17px;"><div style="font-size:13px;font-weight:800;">Konto</div><p class="muted" style="font-size:11px;line-height:1.6;">Dane aplikacji przechowywane są lokalnie w tej przeglądarce. Nie są synchronizowane z serwerem.</p><button class="btn btn-danger btn-small" data-action="logout">${icon("log-out",13)} Wyloguj się</button></div>`:`<div class="card cyber-card" style="padding:17px;"><div style="font-size:13px;font-weight:800;">Konto KODER</div><p class="muted" style="font-size:11px;">Zaloguj się, aby zapisać ustawienia i używać dodatkowych funkcji.</p><button class="btn btn-primary btn-small" data-action="login">Zaloguj się</button></div>`}
+      ${isStaff()?`<div class="card cyber-card led-glow" style="padding:17px;margin-top:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:10px;">Panel bezpieczeństwa</div><button class="btn btn-secondary btn-small" data-action="security-panel">${icon("shield-alert",13)} Otwórz panel kodu bezpieczeństwa</button></div>`:""}`;
     }
     function renderStaff() {
       const messages=[...state.staffMessages].sort((a,b)=>a.createdAt-b.createdAt);
@@ -447,9 +635,10 @@
     }
     function renderIcons() { if (window.lucide) window.lucide.createIcons({attrs:{"stroke-width":1.8}}); }
     function bindGlobalEvents() {
-      document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{ activeTab=button.dataset.tab; render(); }));
+      document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{const nextTab=button.dataset.tab;if(nextTab==="wsparcie"){supportOpen=!(activeTab==="wsparcie"&&supportOpen);activeTab=supportOpen?"wsparcie":"koder";}else{if(activeTab==="wsparcie")supportOpen=false;activeTab=nextTab;}render();}));
       document.querySelectorAll("[data-protocol]").forEach(button=>button.addEventListener("click",()=>{selectedProtocol=Number(button.dataset.protocol);document.querySelectorAll("[data-protocol]").forEach(item=>item.classList.toggle("active",item===button));}));
       document.querySelectorAll("[data-mode]").forEach(button=>button.addEventListener("click",()=>{selectedMode=button.dataset.mode;document.querySelectorAll("[data-mode]").forEach(item=>item.classList.toggle("active",item===button));const processButton=document.getElementById("process-button");processButton.innerHTML=`${icon(selectedMode==="encode"?"sparkles":"key-round",15)} ${selectedMode==="encode"?"Koduj tekst":"Dekoduj tekst"}`;renderIcons();}));
+      document.querySelectorAll("[data-visual-preset]").forEach(button=>button.addEventListener("click",()=>setVisualPreset(button.dataset.visualPreset)));
       const input=document.getElementById("message-input");
       if(input) input.addEventListener("input",()=>{const count=document.getElementById("char-count");if(count)count.textContent=`${input.value.length} znaków`;});
       const notepad=document.getElementById("notepad");
@@ -464,9 +653,13 @@
       document.querySelectorAll("[data-emulate]").forEach(button=>button.addEventListener("click",()=>{state.roleEmulation=button.dataset.emulate;saveState();render();notify(`Włączono podgląd roli: ${state.roleEmulation}`);}));
       document.querySelectorAll("[data-reply-support]").forEach(button=>button.addEventListener("click",()=>{supportThreadId=button.dataset.replySupport;openModal(supportReplyModal(supportThreadId));}));
       const bg=document.getElementById("background-select");
-      if(bg) bg.addEventListener("change",()=>{state.preferences.background=bg.value;saveState();applyPreferences();});
+      if(bg) bg.addEventListener("change",()=>setVisualPreset(BACKGROUND_PRESETS[bg.value]||"ciemna"));
+      const theme=document.getElementById("theme-color");
+      if(theme) theme.addEventListener("input",()=>updateVisualColor("themeColor",theme.value));
+      const backgroundColor=document.getElementById("background-color");
+      if(backgroundColor) backgroundColor.addEventListener("input",()=>updateVisualColor("backgroundColor",backgroundColor.value));
       const color=document.getElementById("button-color");
-      if(color) color.addEventListener("input",()=>{state.preferences.button=color.value;saveState();applyPreferences();});
+      if(color) color.addEventListener("input",()=>updateVisualColor("button",color.value));
       const vipProtocol=document.getElementById("vip-protocol");
       if(vipProtocol) vipProtocol.addEventListener("change",()=>{selectedProtocol=Number(vipProtocol.value);render();});
     }
@@ -486,6 +679,7 @@
       if(action==="login") {openAuth("login");return;}
       if(action==="register") {openAuth("register");return;}
       if(action==="logout") {sessionStorage.removeItem(SESSION_KEY);state.roleEmulation=null;saveState();notify("Wylogowano z KODER.");render();return;}
+      if(action==="toggle-support") {supportOpen=!supportOpen;activeTab=supportOpen?"wsparcie":"koder";render();return;}
       if(action==="account") {activeTab="ustawienia";render();return;}
       if(action==="stop-emulation") {state.roleEmulation=null;saveState();render();notify("Wyłączono tryb podglądu.");return;}
       if(action==="clear-history") {if(!user)return notify("Zaloguj się, aby zarządzać historią.");user.history=[];saveState();render();notify("Historia została wyczyszczona.");return;}
@@ -559,7 +753,8 @@
       const securityCode=document.getElementById("auth-security").value.trim();
       if(state.users.some(user=>user.email===email)){notify("Konto z tym adresem już istnieje.","error");return;}
       if(name.length<2||password.length<8||securityCode.length<4){notify("Sprawdź wymagane pola formularza.","error");return;}
-      const user={id:id(),name,email,password,securityCode,role:state.users.length===0?"admin":"użytkownik",history:[],notepad:"",createdAt:Date.now()};
+      const visual=getVisualSettings();
+      const user={id:id(),name,email,password,securityCode,role:state.users.length===0?"admin":"użytkownik",history:[],notepad:"",visual_preset:visual.preset,theme_color:visual.theme,bg_color:visual.background,clear_btn_color:visual.button,createdAt:Date.now()};
       state.users.push(user);sessionStorage.setItem(SESSION_KEY,user.id);state.loginEvents.push({userId:user.id,type:"register",createdAt:Date.now()});saveState();closeModal();render();notify(state.users.length===1?"Konto utworzone. Otrzymujesz rolę administratora.":"Konto utworzone. Witaj w KODER!");
     }
     function loginUser() {
