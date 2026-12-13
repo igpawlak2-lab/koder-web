@@ -239,6 +239,35 @@
     const RESERVED_ACCOUNT_CODES = Object.freeze(["admin2","kody"]);
     const ACCOUNT_RESET_KEY = "koder_account_reset_v1";
     const TEST_ACCOUNT_TTL = 20 * 60 * 1000;
+    const BUILTIN_TEST_ACCOUNTS = Object.freeze([
+      {
+        id: "builtin-test-user",
+        account_code: "tester_user",
+        normalized_code: "tester_user",
+        display_name: "Tester Użytkownik",
+        role: "user",
+        password: "UserTest123!",
+        description: "Zwykłe konto testowe (Kody 1 i 2)"
+      },
+      {
+        id: "builtin-test-vip",
+        account_code: "tester_vip",
+        normalized_code: "tester_vip",
+        display_name: "Tester VIP",
+        role: "vip",
+        password: "VipTest123!",
+        description: "Konto VIP (Kod 3 + Pracownia VIP)"
+      },
+      {
+        id: "builtin-test-mod",
+        account_code: "tester_mod",
+        normalized_code: "tester_mod",
+        display_name: "Tester Moderator",
+        role: "moderator",
+        password: "ModTest123!",
+        description: "Moderator (Kod 3 + Czat zespołu + Zgłoszenia)"
+      }
+    ]);
     const VISUAL_PRESETS = {
       jasna: { theme:"#2563EB", background:"#f4f6f9", button:"#10B981", buttonText:"#071510" },
       ciemna: { theme:"#38BDF8", background:"#0b1120", button:"#10B981", buttonText:"#071510" },
@@ -288,6 +317,7 @@
     let cloudSyncMode = "checking"; // "cloud" | "hybrid" | "local"
     let admin2Verified = false;
     let kodyVerified = false;
+    let pendingEmergencyAccountCode = "";
     resetExistingAccountData();
     const state = loadState();
     let activeTab = "koder";
@@ -441,6 +471,13 @@
       return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
     }
 
+    async function generateAccountSecureCode(account) {
+      const normalized = normalizeAccountCode(account?.account_code || account?.normalized_code || account?.id || "");
+      const digest = await sha256Hex(`koder-sec-code:${normalized}`);
+      const numeric = parseInt(digest.slice(0, 8), 16) % 900000 + 100000;
+      return String(numeric);
+    }
+
     function generateRandomCode(length = 12) {
       const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
       const bytes = new Uint8Array(length);
@@ -476,6 +513,38 @@
 
     function saveLocalCloudMirror(mirror) {
       localStorage.setItem("koder_device_mirror_v1", JSON.stringify(mirror));
+    }
+
+    async function seedBuiltinTestAccounts() {
+      const mirror = getLocalCloudMirror();
+      mirror.accounts = mirror.accounts || {};
+      mirror.recoveryCodes = mirror.recoveryCodes || {};
+      let changed = false;
+
+      for (const preset of BUILTIN_TEST_ACCOUNTS) {
+        if (!mirror.accounts[preset.normalized_code]) {
+          mirror.accounts[preset.normalized_code] = {
+            ...buildDefaultProfile(preset.id, preset.account_code, preset.display_name, preset.role),
+            password_hash: await sha256Hex(`${preset.normalized_code}:${preset.password}`),
+            history: [
+              {
+                id: `seed-${preset.id}-1`,
+                protocol: preset.role === "user" ? 1 : 3,
+                mode: "encode",
+                source: `Konto testowe ${preset.display_name}`,
+                output: encodeText("KODER", preset.role === "user" ? 1 : 3),
+                createdAt: Date.now() - 60000
+              }
+            ],
+            notepad: `Notatka testowa dla konta ${preset.account_code} (${preset.role}).`
+          };
+          changed = true;
+        }
+      }
+
+      if (changed) {
+        saveLocalCloudMirror(mirror);
+      }
     }
 
     function buildDefaultProfile(userId, accountCode, displayName, role = "user", extra = {}) {
@@ -670,18 +739,17 @@
       }];
       saveLocalCloudMirror(mirror);
       return { recoveryCode };
-    }
-
-    async function signInWithAccountCode(accountCode, password) {
+    async function signInWithAccountCode(accountCode, password, secondPassword = "") {
       const normalized = normalizeAccountCode(accountCode);
       if (!normalized) throw new Error("invalid_account_code");
 
       if (normalized === "admin2") {
-        const secondPass = window.prompt("Konto ADMIN2 — wpisz drugie hasło weryfikacyjne:");
+        const secondPass = secondPassword || window.prompt("Konto ADMIN2 — wpisz drugie hasło weryfikacyjne:") || "";
         if (password !== "Przyrodnik1" || secondPass !== "Ignacy") {
           throw new Error("invalid_credentials");
         }
         admin2Verified = true;
+        pendingEmergencyAccountCode = "";
         authProfile = buildDefaultProfile("system-admin2", "admin2", "Administrator Awaryjny", "admin2");
         sessionStorage.setItem(CLOUD_SESSION_KEY, JSON.stringify({ profile: authProfile }));
         return authProfile;
@@ -692,6 +760,7 @@
           throw new Error("invalid_credentials");
         }
         kodyVerified = true;
+        pendingEmergencyAccountCode = "";
         authProfile = buildDefaultProfile("system-kody", "kody", "Operator Kodów", "kody");
         sessionStorage.setItem(CLOUD_SESSION_KEY, JSON.stringify({ profile: authProfile }));
         return authProfile;
@@ -713,6 +782,7 @@
         }
       }
 
+      await seedBuiltinTestAccounts();
       const mirror = getLocalCloudMirror();
       const acc = mirror.accounts[normalized];
       if (!acc) throw new Error("invalid_credentials");
@@ -1551,9 +1621,9 @@
       const accounts=recoveryAccounts||[];
       const selected=accounts.find(item=>item.id===selectedRecoveryAccount);
       const codeRows=recoveryCodes.map(code=>`<div class="history-row"><div><div style="font-size:11px;font-weight:700;">${code.used_at?"Użyty":code.revoked_at?"Unieważniony":Date.parse(code.expires_at)<=Date.now()?"Wygasł":"Aktywny"}</div><div class="muted" style="font-size:9px;margin-top:4px;">Utworzono ${new Date(code.created_at).toLocaleString("pl-PL")} · wygasa ${new Date(code.expires_at).toLocaleDateString("pl-PL")}</div></div>${!code.used_at&&!code.revoked_at&&Date.parse(code.expires_at)>Date.now()?`<button class="btn btn-danger btn-small" data-recovery-revoke="${code.id}">Unieważnij</button>`:""}</div>`).join("");
-      return `<div class="eyebrow">Odzyskiwanie kont</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Panel kodów odzyskiwania</h1><p class="muted" style="font-size:12px;line-height:1.6;margin:0 0 18px;">Konto KODY widzi metadane profili oraz stan kodów odzyskiwania. Treść kodu jest wyświetlana wyłącznie raz przy utworzeniu; przechowywane są tylko hashe.</p>
-        <div class="card cyber-card" style="padding:16px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:10px;">Konta</div><div class="scroll-list" style="display:grid;gap:7px;">${accounts.map(account=>`<button class="btn btn-secondary btn-small" style="justify-content:space-between;" data-recovery-select="${account.id}"><span>${escapeHtml(account.display_name)} · ${escapeHtml(account.account_code)}</span><span>${escapeHtml(account.role)}</span></button>`).join("")||`<span class="muted" style="font-size:11px;">Brak kont do wyświetlenia.</span>`}</div></div>
-        ${selected?`<div class="card cyber-card led-glow" style="padding:16px;"><div style="font-size:13px;font-weight:800;">${escapeHtml(selected.display_name)} <span class="pill">${escapeHtml(selected.account_code)}</span></div><div class="muted" style="font-size:10px;margin:7px 0 12px;">Rola: ${escapeHtml(selected.role)} · utworzono ${new Date(selected.created_at).toLocaleDateString("pl-PL")}</div><div style="display:flex;gap:7px;margin-bottom:13px;"><button class="btn btn-primary btn-small" data-recovery-create>${icon("plus",12)} Utwórz kod</button><button class="btn btn-secondary btn-small" data-recovery-rotate>${icon("refresh-cw",12)} Wymień aktywne</button></div><div class="scroll-list">${codeRows||`<div class="muted" style="font-size:11px;">Brak kodów odzyskiwania.</div>`}</div></div>`:""}`;
+      return `<div class="eyebrow">Odzyskiwanie kont</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Panel kodów odzyskiwania</h1><p class="muted" style="font-size:12px;line-height:1.6;margin:0 0 18px;">Konto KODY widzi metadane profili, 6-cyfrowe kody bezpieczeństwa oraz stan jednorazowych kodów odzyskiwania.</p>
+        <div class="card cyber-card" style="padding:16px;margin-bottom:13px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><div style="font-size:13px;font-weight:800;">Konta i kody bezpieczeństwa</div><button class="btn btn-secondary btn-small" data-action="refresh-recovery">${icon("refresh-cw",12)} Odśwież</button></div><div class="scroll-list" style="display:grid;gap:7px;">${accounts.map(account=>`<button class="btn btn-secondary btn-small" style="justify-content:space-between;" data-recovery-select="${account.id}"><span>${escapeHtml(account.display_name)} · <code>${escapeHtml(account.account_code)}</code> · Kod bezp.: <strong data-sec-code-for="${escapeHtml(account.id)}">------</strong></span><span>${escapeHtml(account.role)}</span></button>`).join("")||`<span class="muted" style="font-size:11px;">Brak kont do wyświetlenia.</span>`}</div></div>
+        ${selected?`<div class="card cyber-card led-glow" style="padding:16px;"><div style="font-size:13px;font-weight:800;">${escapeHtml(selected.display_name)} <span class="pill">${escapeHtml(selected.account_code)}</span></div><div class="muted" style="font-size:10px;margin:7px 0 12px;">Rola: ${escapeHtml(selected.role)} · ${selected.is_test_account?"konto testowe":"konto stałe"} · utworzono ${new Date(selected.created_at).toLocaleDateString("pl-PL")}</div><div style="display:flex;gap:7px;margin-bottom:13px;"><button class="btn btn-primary btn-small" data-recovery-create>${icon("plus",12)} Utwórz kod</button><button class="btn btn-secondary btn-small" data-recovery-rotate>${icon("refresh-cw",12)} Wymień aktywne</button></div><div class="scroll-list">${codeRows||`<div class="muted" style="font-size:11px;">Brak kodów odzyskiwania.</div>`}</div></div>`:""}`;
     }
     function renderIcons() { if (window.lucide) window.lucide.createIcons({attrs:{"stroke-width":1.8}}); }
     function bindGlobalEvents() {
@@ -1770,17 +1840,51 @@ create table if not exists public.recovery_codes (
         return;
       }
       const register=mode==="register";
-      openModal(`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:17px;"><div style="display:flex;align-items:center;gap:10px;"><div class="brand-mark" style="width:36px;height:36px;border-radius:12px;">K.</div><div><div class="eyebrow">${register?"Dołącz do społeczności":"Witaj ponownie"}</div><h2 style="font-size:20px;margin:3px 0 0;">${register?"Utwórz konto":"Zaloguj się"}</h2></div></div><button class="btn btn-secondary btn-small" data-close-modal>${icon("x",14)}</button></div>
-        <p class="muted" style="font-size:11px;line-height:1.6;margin:0 0 16px;">${register?"Utwórz konto z synchronizacją między urządzeniami. Kody admin2 i kody są zarezerwowane.":"Zaloguj się przy użyciu kodu konta i hasła na dowolnym urządzeniu."}</p>
+      const currentCodeInput=pendingEmergencyAccountCode||"";
+      const normalizedPending=normalizeAccountCode(currentCodeInput);
+      const isEmergencyAdmin2=!register && normalizedPending==="admin2";
+      const isEmergencyKody=!register && normalizedPending==="kody";
+      openModal(`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:17px;"><div style="display:flex;align-items:center;gap:10px;"><div class="brand-mark" style="width:36px;height:36px;border-radius:12px;">K.</div><div><div class="eyebrow">${register?"Dołącz do społeczności":isEmergencyAdmin2?"Tryb ratunkowy ADMIN2":isEmergencyKody?"Panel kodów KODY":"Witaj ponownie"}</div><h2 style="font-size:20px;margin:3px 0 0;">${register?"Utwórz konto":isEmergencyAdmin2?"Podwójna autoryzacja ADMIN2":isEmergencyKody?"Autoryzacja konta KODY":"Zaloguj się"}</h2></div></div><button class="btn btn-secondary btn-small" data-close-modal>${icon("x",14)}</button></div>
+        <p class="muted" style="font-size:11px;line-height:1.6;margin:0 0 16px;">${register?"Utwórz konto z synchronizacją między urządzeniami. Kody admin2 i kody są zarezerwowane.":isEmergencyAdmin2?"Konto zapasowe admin2 wymaga dwóch haseł (Przyrodnik1 oraz Ignacy).":isEmergencyKody?"Konto zapasowe kody wymaga hasła dostępu do listy kodów bezpieczeństwa.":"Zaloguj się przy użyciu kodu konta i hasła na dowolnym urządzeniu."}</p>
         <form id="auth-form" style="display:grid;gap:12px;">
           ${register?`<div><label class="label" for="auth-name">Nazwa użytkownika</label><input id="auth-name" class="input" maxlength="32" required minlength="2" placeholder="np. Chemiczka"></div>`:""}
-          <div><label class="label" for="auth-account-code">Kod konta</label><input id="auth-account-code" class="input" type="text" required maxlength="64" autocomplete="username" placeholder="${register?"Wybierz dowolny, unikalny kod":"Twój kod konta"}">${register?`<div class="muted" style="font-size:9px;line-height:1.55;margin-top:5px;">Unikalny kod jest sprawdzany przez serwer; polskie znaki są dozwolone. Kody ${RESERVED_ACCOUNT_CODES.map(escapeHtml).join(" i ")} są zarezerwowane.</div>`:""}</div>
-          <div><label class="label" for="auth-password">Hasło</label><input id="auth-password" class="input" type="password" required minlength="${register?8:1}" autocomplete="${register?"new-password":"current-password"}" placeholder="${register?"Minimum 8 znaków":"Twoje hasło"}"></div>
-          ${register?"":`<button type="button" class="btn btn-secondary btn-small" data-action="forgot-password" style="justify-self:start;">Nie pamiętasz hasła?</button>`}
+          <div><label class="label" for="auth-account-code">Kod konta</label><input id="auth-account-code" class="input" type="text" required maxlength="64" autocomplete="username" value="${escapeHtml(currentCodeInput)}" placeholder="${register?"Wybierz dowolny, unikalny kod":"Twój kod konta (np. admin2 lub kody)"}">${register?`<div class="muted" style="font-size:9px;line-height:1.55;margin-top:5px;">Unikalny kod jest sprawdzany przez serwer; polskie znaki są dozwolone. Kody ${RESERVED_ACCOUNT_CODES.map(escapeHtml).join(" i ")} są zarezerwowane.</div>`:""}</div>
+          <div><label class="label" for="auth-password">${isEmergencyAdmin2?"Pierwsze hasło (admin2)":"Hasło"}</label><input id="auth-password" class="input" type="password" required minlength="${register?8:1}" autocomplete="${register?"new-password":"current-password"}" placeholder="${register?"Minimum 8 znaków":isEmergencyAdmin2?"Wpisz pierwsze hasło":isEmergencyKody?"Wpisz hasło konta kody":"Twoje hasło"}"></div>
+          ${isEmergencyAdmin2?`<div><label class="label" for="auth-second-password">Drugie hasło weryfikacyjne (admin2)</label><input id="auth-second-password" class="input" type="password" required autocomplete="off" placeholder="Wpisz drugie hasło"></div>`:""}
+          ${register?"":`<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+            <button type="button" class="btn btn-secondary btn-small" data-action="forgot-password">Nie pamiętasz hasła?</button>
+            <button type="button" class="btn btn-secondary btn-small" data-emergency-preset="kody">Konto zapasowe: kody</button>
+            <button type="button" class="btn btn-secondary btn-small" data-emergency-preset="admin2">Konto zapasowe: admin2</button>
+          </div>`}
           <button class="btn btn-primary" type="submit" style="width:100%;margin-top:3px;">${register?"Utwórz konto":"Zaloguj się"} ${icon(register?"user-plus":"arrow-right",15)}</button>
         </form>
-        <div style="text-align:center;margin-top:16px;" class="muted"><span style="font-size:10px;">${register?"Masz już konto?":"Nie masz jeszcze konta?"}</span> <button class="tab-button" id="auth-switch">${register?"Zaloguj się":"Zarejestruj się"}</button></div>`);
-      document.getElementById("auth-switch").addEventListener("click",()=>openAuth(register?"login":"register"));
+      document.querySelectorAll("[data-emergency-preset]").forEach(btn=>btn.addEventListener("click",()=>{
+        pendingEmergencyAccountCode=btn.dataset.emergencyPreset||"";
+        openAuth("login");
+      }));
+      const codeField=document.getElementById("auth-account-code");
+      if(codeField && !register){
+        codeField.addEventListener("input",()=>{
+          const nextNorm=normalizeAccountCode(codeField.value);
+          const wasSpecial=normalizeAccountCode(pendingEmergencyAccountCode)==="admin2" || normalizeAccountCode(pendingEmergencyAccountCode)==="kody";
+          const isSpecial=nextNorm==="admin2" || nextNorm==="kody";
+          pendingEmergencyAccountCode=codeField.value;
+          if(wasSpecial !== isSpecial){
+            openAuth("login");
+          }
+        });
+      }
+      document.querySelectorAll("[data-fill-test-account]").forEach(btn=>btn.addEventListener("click",()=>{
+        const targetCode=btn.dataset.fillTestAccount;
+        const preset=BUILTIN_TEST_ACCOUNTS.find(item=>item.account_code===targetCode);
+        if(!preset)return;
+        pendingEmergencyAccountCode=preset.account_code;
+        const codeInput=document.getElementById("auth-account-code");
+        const passInput=document.getElementById("auth-password");
+        if(codeInput)codeInput.value=preset.account_code;
+        if(passInput)passInput.value=preset.password;
+      }));
+      document.getElementById("auth-switch").addEventListener("click",()=>{pendingEmergencyAccountCode="";openAuth(register?"login":"register");});
       document.getElementById("auth-form").addEventListener("submit",event=>{event.preventDefault();void (register?registerUser():loginUser()).catch(reportApiError);});
     }
     async function registerUser() {
@@ -1800,8 +1904,9 @@ create table if not exists public.recovery_codes (
       const accountCode=document.getElementById("auth-account-code").value.trim();
       const normalizedCode=normalizeAccountCode(accountCode);
       const password=document.getElementById("auth-password").value;
+      const secondPassword=document.getElementById("auth-second-password")?.value || "";
       if(!normalizedCode){notify("Podaj kod konta.","error");return;}
-      await signInWithAccountCode(accountCode,password);
+      await signInWithAccountCode(accountCode,password,secondPassword);
       authProfile=getKoderProfile();
       await loadAuthenticatedData();
       await migrateMatchingLegacyProfile(accountCode);
@@ -1948,6 +2053,11 @@ create table if not exists public.recovery_codes (
       const result=await callPrivilegedKoderFunction("recovery-admin",{action:"list_accounts"});
       recoveryAccounts=result.accounts||[];
       render();
+      for(const account of recoveryAccounts){
+        const secCode=await generateAccountSecureCode(account);
+        const badge=document.querySelector(`[data-sec-code-for="${CSS.escape(account.id)}"]`);
+        if(badge)badge.textContent=secCode;
+      }
     }
     async function refreshRecoveryCodes() {
       if(!selectedRecoveryAccount)return;
@@ -2031,6 +2141,7 @@ create table if not exists public.recovery_codes (
     }
     async function initializeApp() {
       sessionStorage.removeItem(SESSION_KEY);
+      await seedBuiltinTestAccounts();
       render();
       window.addEventListener("koder-auth-error",event=>reportApiError(event.detail));
       try {
