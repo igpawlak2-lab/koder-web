@@ -129,11 +129,18 @@ one-time, expire after one year, and are stored only as salted hashes. Their
 plaintext is returned only when first issued. Test accounts stop authenticating
 after 20 minutes; this version does not automatically purge expired rows.
 
+After the backend is deployed, the same account code and password can be used
+to sign in on each device. Each device establishes its own Supabase session in
+`sessionStorage`; the profile and role are loaded from the server-side profile
+for that authenticated account, not from local browser account or role data.
+
 The startup migration can copy only display name and visual profile settings
 from an existing local account after the matching Supabase account signs in.
-It never imports a local password, role, or security code. Legacy local user
-records are removed from the KODER localStorage entry when the page starts;
-personal history and notepad are not migrated.
+It never imports a local password, role, or security code. The legacy-account
+reset runs only once per browser when `koder_account_reset_v1` is not marked
+complete; it clears old local accounts and their user-linked comments, support
+threads, login events, and role emulation. Personal history and notepad are not
+migrated, and the reset does not run again after its marker is set.
 
 Until the migrations, Edge Functions, server secrets, Auth settings, and
 reserved accounts are configured and tested, KODER should be used only as a
