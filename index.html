@@ -1,1410 +1,628 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="pl">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>KODER - System Kodowania Chemicznego</title>
-    <script src="https://cdn.tailwindcss.com"></script>
-    <script src="https://unpkg.com/lucide@latest"></script>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
-    <style>
-        body {
-            font-family: 'Inter', sans-serif;
-            transition: background-color 0.3s ease, color 0.3s ease;
-        }
-        ::-webkit-scrollbar { width: 6px; height: 6px; }
-        ::-webkit-scrollbar-track { background: rgba(0,0,0,0.05); border-radius: 4px; }
-        ::-webkit-scrollbar-thumb { background: rgba(0,0,0,0.2); border-radius: 4px; }
-        ::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,0.35); }
-    </style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#070b15">
+  <title>KODER — chemiczny system kodowania</title>
+  <meta name="description" content="KODER — koduj i dekoduj wiadomości za pomocą układu okresowego pierwiastków.">
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <style>
+    :root {
+      color-scheme: dark;
+      --bg: #080c17;
+      --panel: rgba(15, 23, 42, .78);
+      --panel-strong: #111a2b;
+      --line: rgba(148, 163, 184, .14);
+      --muted: #91a0b7;
+      --accent: #73e0c0;
+      --accent-2: #78a8ff;
+      --button: #72dfbf;
+      --button-text: #071510;
+    }
+    * { box-sizing: border-box; }
+    body {
+      margin: 0;
+      min-height: 100vh;
+      color: #eef4ff;
+      background:
+        radial-gradient(ellipse at 9% 0%, rgba(35, 91, 112, .23), transparent 34rem),
+        radial-gradient(ellipse at 94% 16%, rgba(61, 69, 139, .2), transparent 32rem),
+        var(--bg);
+      font-family: Inter, ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+    }
+    body[data-background="violet"] { --bg: #100b1b; --panel-strong: #1b1429; }
+    body[data-background="forest"] { --bg: #07130f; --panel-strong: #10251c; }
+    body[data-background="light"] { color-scheme: light; --bg: #edf2f8; --panel: rgba(255,255,255,.86); --panel-strong: #fff; --line: rgba(43,59,80,.15); --muted: #5e6d80; color: #172235; background: radial-gradient(ellipse at 10% 0%, #d7f4eb, transparent 34rem), #edf2f8; }
+    body[data-background="light"] .glass, body[data-background="light"] .card, body[data-background="light"] .modal-card, body[data-background="light"] .nav-item:hover { color: #172235; }
+    body[data-background="light"] .text-white { color: #172235 !important; }
+    body[data-background="light"] input, body[data-background="light"] textarea, body[data-background="light"] select { color: #172235; background: #f8fafc; }
+    .glass, .card, .modal-card {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      backdrop-filter: blur(18px);
+      -webkit-backdrop-filter: blur(18px);
+    }
+    .card { border-radius: 20px; }
+    .glass { border-radius: 18px; }
+    .muted { color: var(--muted); }
+    .brand-mark {
+      display: grid; place-items: center; width: 42px; height: 42px; border-radius: 14px;
+      color: #06140f; font-weight: 900; letter-spacing: -.08em;
+      background: linear-gradient(135deg, #93f4d0, #7dacf9);
+      box-shadow: 0 8px 26px rgba(94, 227, 192, .2);
+    }
+    .nav-item { display:flex; align-items:center; gap:11px; width:100%; padding:11px 12px; border-radius:12px; color:var(--muted); font-size:13px; font-weight:600; transition:.18s ease; text-align:left; }
+    .nav-item:hover, .nav-item.active { color:#effff9; background:rgba(115,224,192,.1); }
+    body[data-background="light"] .nav-item:hover, body[data-background="light"] .nav-item.active { color:#087a61; }
+    .nav-item.active { box-shadow: inset 2px 0 var(--accent); }
+    .btn { display:inline-flex; align-items:center; justify-content:center; gap:8px; border:0; border-radius:12px; padding:10px 14px; font-size:13px; font-weight:700; transition:transform .15s, opacity .15s, background .15s; cursor:pointer; }
+    .btn:hover { transform:translateY(-1px); }
+    .btn:disabled { opacity:.45; cursor:not-allowed; transform:none; }
+    .btn-primary { background:var(--button); color:var(--button-text); }
+    .btn-secondary { background:rgba(148,163,184,.12); border:1px solid var(--line); color:inherit; }
+    .btn-danger { background:rgba(248,113,113,.14); color:#ffb1b1; border:1px solid rgba(248,113,113,.22); }
+    .btn-small { padding:7px 10px; border-radius:9px; font-size:11px; }
+    .input, .select, .textarea {
+      width:100%; background:rgba(4,10,20,.36); color:#eef4ff; border:1px solid var(--line);
+      border-radius:12px; padding:11px 13px; outline:none; font:inherit; font-size:13px; transition:border .16s, box-shadow .16s;
+    }
+    .input:focus, .select:focus, .textarea:focus { border-color:rgba(115,224,192,.6); box-shadow:0 0 0 3px rgba(115,224,192,.1); }
+    .textarea { min-height:116px; resize:vertical; line-height:1.6; }
+    .label { display:block; margin-bottom:7px; color:var(--muted); font-size:11px; font-weight:700; letter-spacing:.06em; text-transform:uppercase; }
+    .pill { display:inline-flex; align-items:center; gap:5px; border:1px solid var(--line); border-radius:999px; padding:5px 9px; color:var(--muted); font-size:10px; font-weight:700; }
+    .eyebrow { color:var(--accent); font-size:10px; font-weight:800; letter-spacing:.18em; text-transform:uppercase; }
+    .icon-box { display:grid; place-items:center; width:35px; height:35px; border:1px solid var(--line); border-radius:11px; color:var(--accent); background:rgba(115,224,192,.08); }
+    .stat-card { padding:15px; border-radius:16px; background:rgba(148,163,184,.055); border:1px solid var(--line); }
+    .tab-button { padding:8px 11px; border-radius:9px; color:var(--muted); font-size:11px; font-weight:700; }
+    .tab-button.active { color:var(--accent); background:rgba(115,224,192,.1); }
+    .periodic-grid { display:grid; grid-template-columns:repeat(18,minmax(23px,1fr)); gap:4px; min-width:630px; }
+    .element-cell { position:relative; min-height:46px; padding:4px; border:1px solid rgba(115,224,192,.16); border-radius:7px; background:rgba(115,224,192,.045); text-align:center; }
+    .element-cell:hover { border-color:var(--accent); background:rgba(115,224,192,.16); }
+    .element-cell .number { position:absolute; top:3px; left:4px; color:var(--muted); font-size:7px; }
+    .element-cell .symbol { display:block; margin-top:10px; color:#d5fff1; font-size:11px; font-weight:800; }
+    .element-cell .name { display:block; overflow:hidden; color:var(--muted); font-size:6px; white-space:nowrap; text-overflow:ellipsis; }
+    body[data-background="light"] .element-cell .symbol { color:#087a61; }
+    .element-cell.fblock { border-color:rgba(120,168,255,.25); background:rgba(120,168,255,.07); }
+    .periodic-wrap { overflow-x:auto; padding-bottom:6px; }
+    .toast { position:fixed; right:22px; bottom:22px; z-index:100; max-width:min(390px,calc(100vw - 32px)); padding:12px 15px; border:1px solid var(--line); border-radius:13px; background:var(--panel-strong); box-shadow:0 14px 40px rgba(0,0,0,.3); font-size:13px; animation:toast-in .22s ease-out; }
+    @keyframes toast-in { from { opacity:0; transform:translateY(8px); } to { opacity:1; transform:translateY(0); } }
+    .overlay { position:fixed; inset:0; z-index:80; display:grid; place-items:center; padding:18px; background:rgba(3,6,13,.75); backdrop-filter:blur(8px); }
+    .modal-card { width:min(560px,100%); max-height:min(86vh,900px); overflow:auto; border-radius:22px; padding:22px; background:var(--panel-strong); }
+    .modal-wide { width:min(760px,100%); }
+    .history-row { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; padding:12px 0; border-bottom:1px solid var(--line); }
+    .history-row:last-child { border-bottom:0; }
+    .result-text { overflow-wrap:anywhere; white-space:pre-wrap; }
+    .comment { padding:12px; border:1px solid var(--line); border-radius:13px; background:rgba(148,163,184,.045); }
+    .scroll-list { max-height:310px; overflow:auto; }
+    .mobile-nav { display:none; }
+    .hide-scrollbar { scrollbar-width:thin; scrollbar-color:rgba(148,163,184,.3) transparent; }
+    @media (max-width: 1020px) { .layout-grid { grid-template-columns:220px minmax(0,1fr) !important; } .right-rail { display:none; } }
+    @media (max-width: 720px) {
+      .layout-grid { display:block !important; padding-bottom:82px; }
+      .sidebar { display:none; }
+      .mobile-nav { position:fixed; z-index:50; right:10px; bottom:10px; left:10px; display:flex; justify-content:space-around; gap:2px; padding:7px; border-radius:17px; background:rgba(12,18,31,.94); border:1px solid var(--line); backdrop-filter:blur(16px); }
+      .mobile-nav .nav-item { width:auto; flex-direction:column; gap:3px; padding:7px 9px; font-size:9px; }
+      .mobile-nav .nav-item svg { width:17px; height:17px; }
+      .hero-title { font-size:30px !important; }
+      .main-content { padding:18px 14px !important; }
+      .header-actions .hide-mobile { display:none; }
+      .periodic-grid { min-width:590px; gap:3px; }
+      .element-cell { min-height:40px; }
+    }
+  </style>
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-900">
+<body>
+  <div id="app"></div>
+  <div id="overlay-root"></div>
+  <div id="toast-root" aria-live="polite"></div>
 
-    <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
+  <script>
+    "use strict";
+    const STORAGE_KEY = "koder_app_v1";
+    const SESSION_KEY = "koder_session";
+    const TEST_ACCOUNT_TTL = 20 * 60 * 1000;
+    const ATOMIC_ORDER = "H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og".split(" ");
+    const ATOMIC_NUMBER = new Map(ATOMIC_ORDER.map((symbol,index)=>[symbol,index+1]));
+    const ELEMENTS = [
+      ["H","Wodór",1,1],["He","Hel",18,1],
+      ["Li","Lit",1,2],["Be","Beryl",2,2],["B","Bor",13,2],["C","Węgiel",14,2],["N","Azot",15,2],["O","Tlen",16,2],["F","Fluor",17,2],["Ne","Neon",18,2],
+      ["Na","Sód",1,3],["Mg","Magnez",2,3],["Al","Glin",13,3],["Si","Krzem",14,3],["P","Fosfor",15,3],["S","Siarka",16,3],["Cl","Chlor",17,3],["Ar","Argon",18,3],
+      ["K","Potas",1,4],["Ca","Wapń",2,4],["Sc","Skand",3,4],["Ti","Tytan",4,4],["V","Wanad",5,4],["Cr","Chrom",6,4],["Mn","Mangan",7,4],["Fe","Żelazo",8,4],["Co","Kobalt",9,4],["Ni","Nikiel",10,4],["Cu","Miedź",11,4],["Zn","Cynk",12,4],["Ga","Gal",13,4],["Ge","German",14,4],["As","Arsen",15,4],["Se","Selen",16,4],["Br","Brom",17,4],["Kr","Krypton",18,4],
+      ["Rb","Rubid",1,5],["Sr","Stront",2,5],["Y","Itr",3,5],["Zr","Cyrkon",4,5],["Nb","Niob",5,5],["Mo","Molibden",6,5],["Tc","Technet",7,5],["Ru","Ruten",8,5],["Rh","Rod",9,5],["Pd","Pallad",10,5],["Ag","Srebro",11,5],["Cd","Kadm",12,5],["In","Ind",13,5],["Sn","Cyna",14,5],["Sb","Antymon",15,5],["Te","Tellur",16,5],["I","Jod",17,5],["Xe","Ksenon",18,5],
+      ["Cs","Cez",1,6],["Ba","Bar",2,6],["La","Lantan",3,8],["Hf","Hafn",4,6],["Ta","Tantal",5,6],["W","Wolfram",6,6],["Re","Ren",7,6],["Os","Osm",8,6],["Ir","Iryd",9,6],["Pt","Platyna",10,6],["Au","Złoto",11,6],["Hg","Rtęć",12,6],["Tl","Tal",13,6],["Pb","Ołów",14,6],["Bi","Bizmut",15,6],["Po","Polon",16,6],["At","Astat",17,6],["Rn","Radon",18,6],
+      ["Fr","Frans",1,7],["Ra","Rad",2,7],["Ac","Aktyn",3,9],["Rf","Rutherford",4,7],["Db","Dubn",5,7],["Sg","Seaborg",6,7],["Bh","Bohr",7,7],["Hs","Hass",8,7],["Mt","Meitner",9,7],["Ds","Darmsztadt",10,7],["Rg","Roentgen",11,7],["Cn","Kopernik",12,7],["Nh","Nihon",13,7],["Fl","Flerow",14,7],["Mc","Moskow",15,7],["Lv","Liwermor",16,7],["Ts","Tenes",17,7],["Og","Oganeson",18,7],
+      ["Ce","Cer",4,8],["Pr","Prazeodym",5,8],["Nd","Neodym",6,8],["Pm","Promet",7,8],["Sm","Samar",8,8],["Eu","Europ",9,8],["Gd","Gadolin",10,8],["Tb","Terb",11,8],["Dy","Dysproz",12,8],["Ho","Holm",13,8],["Er","Erb",14,8],["Tm","Tul",15,8],["Yb","Iterb",16,8],["Lu","Lutet",17,8],
+      ["Th","Tor",4,9],["Pa","Protaktyn",5,9],["U","Uran",6,9],["Np","Neptun",7,9],["Pu","Pluton",8,9],["Am","Ameryk",9,9],["Cm","Kiur",10,9],["Bk","Berkel",11,9],["Cf","Kaliforn",12,9],["Es","Einstein",13,9],["Fm","Ferm",14,9],["Md","Mendelew",15,9],["No","Nobel",16,9],["Lr","Lorens",17,9]
+    ].map(item => ({ symbol:item[0], name:item[1], group:item[2], period:item[3], number:ATOMIC_NUMBER.get(item[0]) }));
 
-    <div id="app" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6"></div>
+    const SUPER = { "0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹" };
+    const SUB = { "0":"₀","1":"₁","2":"₂","3":"₃","4":"₄","5":"₅","6":"₆","7":"₇","8":"₈","9":"₉" };
+    const state = loadState();
+    let activeTab = "koder";
+    let selectedProtocol = 1;
+    let selectedMode = "encode";
+    let historyFilter = "all";
 
-    <script>
-        const DATA_MAP = {
-            1: [1, 1, "H"], 2: [18, 1, "He"],
-            3: [1, 2, "Li"], 4: [2, 2, "Be"], 5: [13, 2, "B"], 6: [14, 2, "C"], 7: [15, 2, "N"], 8: [16, 2, "O"], 9: [17, 2, "F"], 10: [18, 2, "Ne"],
-            11: [1, 3, "Na"], 12: [2, 3, "Mg"], 13: [13, 3, "Al"], 14: [14, 3, "Si"], 15: [15, 3, "P"], 16: [16, 3, "S"], 17: [17, 3, "Cl"], 18: [18, 3, "Ar"],
-            19: [1, 4, "K"], 20: [2, 4, "Ca"], 21: [3, 4, "Sc"], 22: [4, 4, "Ti"], 23: [5, 4, "V"], 24: [6, 4, "Cr"], 25: [7, 4, "Mn"], 26: [8, 4, "Fe"],
-            27: [9, 4, "Co"], 28: [10, 4, "Ni"], 29: [11, 4, "Cu"], 30: [12, 4, "Zn"], 31: [13, 4, "Ga"], 32: [14, 4, "Ge"], 33: [15, 4, "As"], 34: [16, 4, "Se"],
-            35: [17, 4, "Br"], 36: [18, 4, "Kr"],
-            37: [1, 5, "Rb"], 38: [2, 5, "Sr"], 39: [3, 5, "Y"], 40: [4, 5, "Zr"], 41: [5, 5, "Nb"], 42: [6, 5, "Mo"], 43: [7, 5, "Tc"], 44: [8, 5, "Ru"],
-            45: [9, 5, "Rh"], 46: [10, 5, "Pd"], 47: [11, 5, "Ag"], 48: [12, 5, "Cd"], 49: [13, 5, "In"], 50: [14, 5, "Sn"], 51: [15, 5, "Sb"], 52: [16, 5, "Te"],
-            53: [17, 5, "I"], 54: [18, 5, "Xe"],
-            55: [1, 6, "Cs"], 56: [2, 6, "Ba"], 57: [3, 6, "La"],
-            58: [5, 8, "Ce"], 59: [6, 8, "Pr"], 60: [7, 8, "Nd"], 61: [8, 8, "Pm"], 62: [9, 8, "Sm"], 63: [10, 8, "Eu"], 64: [11, 8, "Gd"],
-            65: [12, 8, "Tb"], 66: [13, 8, "Dy"], 67: [14, 8, "Ho"], 68: [15, 8, "Er"], 69: [16, 8, "Tm"], 70: [17, 8, "Yb"], 71: [18, 8, "Lu"],
-            72: [4, 6, "Hf"], 73: [5, 6, "Ta"], 74: [6, 6, "W"], 75: [7, 6, "Re"], 76: [8, 6, "Os"], 77: [9, 6, "Ir"], 78: [10, 6, "Pt"],
-            79: [11, 6, "Au"], 80: [12, 6, "Hg"], 81: [13, 6, "Tl"], 82: [14, 6, "Pb"], 83: [15, 6, "Bi"], 84: [16, 6, "Po"], 85: [17, 6, "At"], 86: [18, 6, "Rn"],
-            87: [1, 7, "Fr"], 88: [2, 7, "Ra"], 89: [3, 7, "Ac"],
-            90: [5, 9, "Th"], 91: [6, 9, "Pa"], 92: [7, 9, "U"], 93: [8, 9, "Np"], 94: [9, 9, "Pu"], 95: [10, 9, "Am"], 96: [11, 9, "Cm"],
-            97: [12, 9, "Bk"], 98: [13, 9, "Cf"], 99: [14, 9, "Es"], 100: [15, 9, "Fm"], 101: [16, 9, "Md"], 102: [17, 9, "No"], 103: [18, 9, "Lr"],
-            104: [4, 7, "Rf"], 105: [5, 7, "Db"], 106: [6, 7, "Sg"], 107: [7, 7, "Bh"], 108: [8, 7, "Hs"], 109: [9, 7, "Mt"], 110: [10, 7, "Ds"],
-            111: [11, 7, "Rg"], 112: [12, 7, "Cn"], 113: [13, 7, "Nh"], 114: [14, 7, "Fl"], 115: [15, 7, "Mc"], 116: [16, 7, "Lv"], 117: [17, 7, "Ts"], 118: [18, 7, "Og"]
-        };
-
-        const SUPERSCRIPTS = {'0': '⁰', '1': '¹', '2': '²', '3': '³', '4': '⁴', '5': '⁵', '6': '⁶', '7': '⁷', '8': '⁸', '9': '⁹'};
-        const SUBSCRIPTS = {'0': '₀', '1': '₁', '2': '₂', '3': '₃', '4': '₄', '5': '₅', '6': '₆', '7': '₇', '8': '₈', '9': '₉'};
-        const REV_SUP = Object.fromEntries(Object.entries(SUPERSCRIPTS).map(([k, v]) => [v, k]));
-        const REV_SUB = Object.fromEntries(Object.entries(SUBSCRIPTS).map(([k, v]) => [v, k]));
-
-        const toSuperscript = (str) => String(str).split('').map(c => SUPERSCRIPTS[c] || c).join('');
-        const toSubscript = (str) => String(str).split('').map(c => SUBSCRIPTS[c] || c).join('');
-
-        async function generateAccountSecureCode(accountKey) {
-            const salt = "KoderSecureSystemSalt2026";
-            const msgBuffer = new TextEncoder().encode(accountKey + salt);
-            const hashBuffer = await crypto.subtle.digest('SHA-256', msgBuffer);
-            const hashArray = Array.from(new Uint8Array(hashBuffer));
-            const hashHex = hashArray.map(b => b.toString(16).padStart(2, '0')).join('');
-            const num = parseInt(hashHex.slice(0, 8), 16);
-            return String(num).slice(-6).padStart(6, '0');
+    function defaultState() {
+      return {
+        users: [], comments: [], staffMessages: [], supportMessages: [], announcement: "",
+        preferences: { background:"midnight", button:"#72dfbf" },
+        loginEvents: [], roleEmulation: null
+      };
+    }
+    function loadState() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || "null");
+        return saved && typeof saved === "object" ? { ...defaultState(), ...saved, preferences:{...defaultState().preferences,...(saved.preferences || {})} } : defaultState();
+      } catch (error) {
+        console.error("Nie udało się odczytać danych KODER:", error);
+        return defaultState();
+      }
+    }
+    function saveState() {
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+      catch (error) { notify("Nie udało się zapisać danych w tej przeglądarce."); console.error(error); }
+    }
+    const currentUser = () => {
+      const id = sessionStorage.getItem(SESSION_KEY);
+      const user = state.users.find(item => item.id === id);
+      if (user && user.testExpiresAt && user.testExpiresAt < Date.now()) {
+        sessionStorage.removeItem(SESSION_KEY);
+        return null;
+      }
+      return user || null;
+    };
+    const effectiveRole = () => state.roleEmulation || currentUser()?.role || "gość";
+    const isAdmin = () => ["admin","admin2"].includes(effectiveRole());
+    const isStaff = () => ["admin","admin2","moderator"].includes(effectiveRole());
+    const id = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
+    const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[char]));
+    const normalizeText = value => value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/J/g,"I").replace(/[^A-Z\s]/g,"").replace(/\s/g," ");
+    const letterMap = (() => {
+      const map = {};
+      ELEMENTS.forEach(element => {
+        [...element.symbol.toUpperCase()].forEach((letter, index) => {
+          if (!map[letter]) map[letter] = { element, position:index+1 };
+        });
+      });
+      return map;
+    })();
+    function encodeLetter(letter, protocol) {
+      if(letter==="Q") return protocol===1?"0.1":protocol===2?`0.0${SUPER[0]}`:`0.0${SUB[0]}`;
+      const entry = letterMap[letter];
+      if (!entry) return "?";
+      const {element, position} = entry;
+      if (protocol === 1) return `${element.number}.${position}`;
+      if (protocol === 2) return `${element.group}.${element.period}${position > 1 ? SUPER[position] : ""}`;
+      return `${element.period}.${element.group}${SUB[position]}`;
+    }
+    function encodeText(text, protocol) {
+      return normalizeText(text).split("").map(char => char === " " ? " / " : encodeLetter(char, protocol)).join(" ").replace(/ ?\/ ?/g,"  /  ").trim();
+    }
+    function decodeCode(text, protocol) {
+      const tokens = text.trim().split(/\s+/);
+      const output = [];
+      for (const token of tokens) {
+        if (token === "/" || token === "|") { output.push(" "); continue; }
+        if (protocol===1 && token==="0.1" || protocol===2 && token===`0.0${SUPER[0]}` || protocol===3 && token===`0.0${SUB[0]}`) { output.push("Q"); continue; }
+        let element;
+        let position;
+        if (protocol === 1) {
+          const match = token.match(/^(\d{1,3})[.:/-]([12])$/);
+          if (match) {
+            element = ELEMENTS.find(item => item.number === Number(match[1]));
+            position = Number(match[2]);
+          } else {
+            const number = Number(token);
+            element = ELEMENTS.find(item => item.number === number);
+            position = 1;
+          }
+        } else {
+          const digits = token.match(/\d+/g) || [];
+          if (protocol === 2) {
+            const group = Number(digits[0]);
+            const period = Number(digits[1]);
+            position = Number(digits[2] || findPositionFromUnicode(token) || 1);
+            element = ELEMENTS.find(item => item.group === group && item.period === period);
+          } else {
+            const period = Number(digits[0]);
+            const group = Number(digits[1]);
+            position = Number(digits[2] || findPositionFromUnicode(token) || 1);
+            element = ELEMENTS.find(item => item.period === period && item.group === group);
+          }
         }
-
-        function cleanTxt(t) {
-            const map = {'Ą': 'A', 'Ć': 'C', 'Ę': 'E', 'Ł': 'L', 'Ń': 'N', 'Ó': 'O', 'Ś': 'S', 'Ź': 'Z', 'Ż': 'Z'};
-            let res = t.toUpperCase();
-            for (const [k, v] of Object.entries(map)) {
-                res = res.replaceAll(k, v);
-            }
-            res = res.replaceAll('J', 'I');
-            return res.split(' ').map(w => w.replace(/[^A-Z]/g, '')).filter(w => w.length > 0).join(' ');
+        if (!element || ![1,2].includes(position) || !element.symbol[position-1]) { output.push("?"); continue; }
+        output.push(element.symbol[position-1].toUpperCase());
+      }
+      return output.join("").replace(/J/g,"I");
+    }
+    function findPositionFromUnicode(token) {
+      const chars = [...token];
+      const found = chars.find(char => Object.values(SUPER).includes(char) || Object.values(SUB).includes(char));
+      if (!found) return null;
+      return Number(Object.keys(SUPER).find(key => SUPER[key] === found) || Object.keys(SUB).find(key => SUB[key] === found));
+    }
+    function notify(message, type = "info") {
+      const root = document.getElementById("toast-root");
+      const toast = document.createElement("div");
+      toast.className = "toast";
+      toast.style.borderColor = type === "error" ? "rgba(248,113,113,.45)" : "rgba(115,224,192,.35)";
+      toast.textContent = message;
+      root.appendChild(toast);
+      setTimeout(() => toast.remove(), 3200);
+    }
+    function applyPreferences() {
+      document.body.dataset.background = state.preferences.background || "midnight";
+      document.documentElement.style.setProperty("--button", state.preferences.button || "#72dfbf");
+    }
+    function icon(name, size = 17) { return `<i data-lucide="${name}" width="${size}" height="${size}"></i>`; }
+    function render() {
+      applyPreferences();
+      const user = currentUser();
+      const name = user?.name || "Gość";
+      const role = effectiveRole();
+      const navItems = [
+        ["koder","scan-text","KODER"], ["historia","history","Historia"], ["notatnik","notebook-pen","Notatnik"],
+        ["spolecznosc","users-round","Społeczność"], ["wsparcie","life-buoy","Centrum pomocy"], ["ustawienia","settings-2","Ustawienia"]
+      ];
+      const sidebarNav = navItems.map(([key,ico,label]) => `<button class="nav-item ${activeTab===key?"active":""}" data-tab="${key}">${icon(ico,17)}<span>${label}</span></button>`).join("");
+      const mobileNav = navItems.slice(0,5).map(([key,ico,label]) => `<button class="nav-item ${activeTab===key?"active":""}" data-tab="${key}">${icon(ico,17)}<span>${label.split(" ")[0]}</span></button>`).join("");
+      document.getElementById("app").innerHTML = `
+        <div class="layout-grid" style="display:grid;grid-template-columns:248px minmax(0,1fr) 270px;max-width:1540px;min-height:100vh;margin:0 auto;">
+          <aside class="sidebar" style="padding:24px 16px 18px 22px;border-right:1px solid var(--line);">
+            <div style="display:flex;align-items:center;gap:12px;padding:3px 8px 28px;">
+              <div class="brand-mark">K.</div><div><div style="font-size:15px;font-weight:800;letter-spacing:.08em;">KODER</div><div class="muted" style="font-size:10px;margin-top:3px;">CHEMICZNY SZYFR</div></div>
+            </div>
+            <div class="eyebrow" style="padding:0 12px 10px;">Menu główne</div>
+            <nav style="display:grid;gap:3px;">${sidebarNav}${role==="VIP"||isAdmin()?`<button class="nav-item ${activeTab==="vip"?"active":""}" data-tab="vip">${icon("crown",17)}<span>Pracownia VIP</span></button>`:""}</nav>
+            ${isStaff()?`<div class="eyebrow" style="padding:25px 12px 10px;">Panel zespołu</div><nav style="display:grid;gap:3px;">
+              <button class="nav-item ${activeTab==="staff"?"active":""}" data-tab="staff">${icon("messages-square")}<span>Czat zespołu</span></button>
+              <button class="nav-item ${activeTab==="admin"?"active":""}" data-tab="admin">${icon("shield-check")}<span>Panel administracyjny</span></button>
+            </nav>`:""}
+            <div style="position:absolute;bottom:20px;left:22px;right:16px;" class="hide-mobile">
+              <div class="glass" style="padding:13px;display:flex;align-items:center;gap:10px;">
+                <div style="display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:rgba(115,224,192,.15);color:var(--accent);font-weight:800;">${escapeHtml(name.slice(0,1).toUpperCase())}</div>
+                <div style="min-width:0;flex:1;"><div style="font-size:12px;font-weight:700;overflow:hidden;text-overflow:ellipsis;">${escapeHtml(name)}</div><div class="muted" style="font-size:10px;margin-top:3px;">${escapeHtml(role)}</div></div>
+                <button class="btn btn-secondary btn-small" data-action="${user?"logout":"login"}" title="${user?"Wyloguj":"Zaloguj"}">${icon(user?"log-out":"log-in",14)}</button>
+              </div>
+            </div>
+          </aside>
+          <main class="main-content" style="min-width:0;padding:27px clamp(16px,3vw,42px) 36px;">
+            <header style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:30px;">
+              <div><div class="muted" style="font-size:11px;">Twoja przestrzeń robocza</div><div style="font-size:14px;font-weight:700;margin-top:4px;">Witaj${user?`, ${escapeHtml(name)}`:""} 👋</div></div>
+              <div class="header-actions" style="display:flex;align-items:center;gap:9px;">
+                ${state.roleEmulation?`<span class="pill" style="color:#fbbf24;">Tryb: ${escapeHtml(state.roleEmulation)}</span><button class="btn btn-secondary btn-small" data-action="stop-emulation">Wyłącz</button>`:""}
+                ${user?`<button class="btn btn-secondary btn-small hide-mobile" data-action="account">${icon("user-round",14)} Konto</button>`:`<button class="btn btn-secondary btn-small" data-action="login">${icon("log-in",14)} Zaloguj</button>`}
+                <button class="btn btn-primary btn-small" data-action="register">${icon("user-plus",14)} <span class="hide-mobile">Dołącz do KODER</span></button>
+              </div>
+            </header>
+            ${state.announcement?`<div class="glass" style="display:flex;gap:11px;align-items:flex-start;padding:13px 15px;margin-bottom:22px;border-color:rgba(120,168,255,.25);">${icon("megaphone",17)}<div style="font-size:12px;line-height:1.6;">${escapeHtml(state.announcement)}</div></div>`:""}
+            <div id="page-content">${renderPage()}</div>
+          </main>
+          <aside class="right-rail" style="padding:25px 18px 22px 0;">
+            <div class="card" style="padding:17px;margin-bottom:14px;">
+              <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:14px;"><div style="font-size:12px;font-weight:800;">Szybki podgląd</div>${icon("activity",16)}</div>
+              <div class="stat-card" style="margin-bottom:9px;"><div class="muted" style="font-size:10px;">Wpisy w historii</div><div style="font-size:22px;font-weight:800;margin-top:4px;">${user?(user.history||[]).length:0}</div></div>
+              <div class="stat-card"><div class="muted" style="font-size:10px;">Liczba pierwiastków</div><div style="font-size:22px;font-weight:800;margin-top:4px;">118</div></div>
+            </div>
+            <div class="card" style="padding:17px;margin-bottom:14px;">
+              <div style="display:flex;align-items:center;gap:8px;margin-bottom:11px;">${icon("lightbulb",16)}<div style="font-size:12px;font-weight:800;">Wskazówka</div></div>
+              <p class="muted" style="font-size:11px;line-height:1.7;margin:0;">W Kodzie 1 cyfra przy symbolu wskazuje literę: <b>1</b> — pierwsza, <b>2</b> — druga. Litera J jest zapisywana jako I, a Q używa kodu technicznego.</p>
+            </div>
+            <div class="card" style="padding:17px;">
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;"><div style="font-size:12px;font-weight:800;">Centrum pomocy</div><span class="pill">online</span></div>
+              <p class="muted" style="font-size:11px;line-height:1.6;">Masz pytanie albo sugestię? Napisz do zespołu KODER.</p>
+              <button class="btn btn-secondary btn-small" data-tab="wsparcie" style="width:100%;margin-top:5px;">Napisz do nas ${icon("arrow-up-right",13)}</button>
+            </div>
+          </aside>
+        </div>
+        <nav class="mobile-nav">${mobileNav}${role==="VIP"||isAdmin()?`<button class="nav-item ${activeTab==="vip"?"active":""}" data-tab="vip">${icon("crown",17)}<span>VIP</span></button>`:""}${isStaff()?`<button class="nav-item" data-tab="admin">${icon("shield-check",17)}<span>Admin</span></button>`:""}</nav>`;
+      bindGlobalEvents();
+      renderIcons();
+    }
+    function renderPage() {
+      switch(activeTab) {
+        case "historia": return renderHistory();
+        case "notatnik": return renderNotepad();
+        case "spolecznosc": return renderCommunity();
+        case "wsparcie": return renderSupport();
+        case "ustawienia": return renderSettings();
+        case "vip": return renderVip();
+        case "staff": return renderStaff();
+        case "admin": return renderAdmin();
+        default: return renderEncoder();
+      }
+    }
+    function renderEncoder() {
+      return `<section>
+        <div class="eyebrow" style="margin-bottom:13px;">Szyfruj. Odkrywaj. Komunikuj się.</div>
+        <h1 class="hero-title" style="margin:0;font-size:40px;line-height:1.1;letter-spacing:-.055em;font-weight:800;">Słowa zamień w <span style="color:var(--accent);">pierwiastki.</span></h1>
+        <p class="muted" style="max-width:590px;margin:12px 0 23px;font-size:13px;line-height:1.7;">KODER wykorzystuje układ okresowy, by zamienić Twoje wiadomości w wyjątkowy szyfr chemiczny. Wybierz protokół i sprawdź, jak działa.</p>
+        <div class="card" style="padding:20px;margin-bottom:17px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;">
+            <div><div style="font-size:14px;font-weight:800;">Twoja wiadomość</div><div class="muted" style="font-size:10px;margin-top:4px;">Wpisz tekst do zakodowania lub odszyfruj kod</div></div>
+            <div style="display:flex;gap:4px;padding:4px;border:1px solid var(--line);border-radius:11px;background:rgba(148,163,184,.04);">
+              <button class="tab-button ${selectedMode==="encode"?"active":""}" data-mode="encode">${icon("sparkles",12)} Koduj</button>
+              <button class="tab-button ${selectedMode==="decode"?"active":""}" data-mode="decode">${icon("key-round",12)} Dekoduj</button>
+            </div>
+          </div>
+          <textarea id="message-input" class="textarea" placeholder="Wpisz wiadomość, np. WITAJ W KODERZE..."></textarea>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:9px;"><span class="muted" style="font-size:10px;">Polskie znaki zostaną zamienione na ich podstawowe litery.</span><span id="char-count" class="muted" style="font-size:10px;">0 znaków</span></div>
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;">
+            <div><div class="label" style="margin-bottom:7px;">Protokół</div><div style="display:flex;gap:5px;padding:4px;border:1px solid var(--line);border-radius:12px;background:rgba(148,163,184,.04);">
+              <button class="tab-button active" data-protocol="1">Kod 1</button><button class="tab-button" data-protocol="2">Kod 2</button><button class="tab-button" data-protocol="3">Kod 3</button>
+            </div></div>
+            <div style="display:flex;gap:8px;"><button class="btn btn-secondary" data-action="clear-input">${icon("eraser",15)} Wyczyść</button><button id="process-button" class="btn btn-primary" data-action="process">${icon(selectedMode==="encode"?"sparkles":"key-round",15)} ${selectedMode==="encode"?"Koduj tekst":"Dekoduj tekst"}</button></div>
+          </div>
+        </div>
+        <div class="card" id="result-card" style="padding:20px;display:none;margin-bottom:17px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:12px;"><div><div style="font-size:14px;font-weight:800;">Wynik</div><div class="muted" id="result-caption" style="font-size:10px;margin-top:4px;"></div></div><span class="pill">${icon("circle-check",12)} gotowe</span></div>
+          <div class="result-text" id="result-output" style="min-height:70px;padding:14px;border:1px solid var(--line);border-radius:12px;background:rgba(3,8,16,.22);font:500 14px/1.8 ui-monospace,SFMono-Regular,Menlo,monospace;"></div>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-top:13px;"><button class="btn btn-primary btn-small" data-action="copy-result">${icon("copy",13)} Kopiuj wynik</button><button class="btn btn-secondary btn-small" data-action="decode-result">${icon("key-round",13)} Odszyfruj wynik</button><button class="btn btn-secondary btn-small" data-action="save-result">${icon("bookmark-plus",13)} Zapisz do historii</button></div>
+        </div>
+        <div class="card" style="padding:18px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:14px;"><div><div style="font-size:13px;font-weight:800;">Układ okresowy KODER</div><div class="muted" style="font-size:10px;margin-top:4px;">118 pierwiastków · kliknij, aby poznać szczegóły</div></div><span class="pill">1–118</span></div>
+          <div class="periodic-wrap hide-scrollbar"><div class="periodic-grid">${renderPeriodicTable()}</div></div>
+          <div style="display:flex;gap:12px;flex-wrap:wrap;margin-top:12px;"><span class="muted" style="display:flex;gap:5px;align-items:center;font-size:9px;"><span style="width:8px;height:8px;border-radius:2px;background:rgba(115,224,192,.4);"></span> Pierwiastki główne</span><span class="muted" style="display:flex;gap:5px;align-items:center;font-size:9px;"><span style="width:8px;height:8px;border-radius:2px;background:rgba(120,168,255,.5);"></span> Blok f (okresy 8 i 9)</span></div>
+        </div>
+      </section>`;
+    }
+    function renderPeriodicTable() {
+      const placements = new Map();
+      ELEMENTS.forEach(element => placements.set(`${element.period}-${element.group}`,element));
+      let html = "";
+      for (let period=1;period<=9;period++) {
+        for (let group=1;group<=18;group++) {
+          const element = placements.get(`${period}-${group}`);
+          if (!element) { html += `<div aria-hidden="true"></div>`; continue; }
+          html += `<button class="element-cell ${period>=8?"fblock":""}" data-element="${element.number}" title="${escapeHtml(element.name)} · ${element.symbol} · grupa ${element.group}, okres ${element.period}">
+            <span class="number">${element.number}</span><span class="symbol">${element.symbol}</span><span class="name">${escapeHtml(element.name)}</span></button>`;
         }
-
-        function encV1(letter) {
-            const candidates = [];
-            for (const [id, [, , symbol]] of Object.entries(DATA_MAP)) {
-                if (symbol === letter) candidates.push(String(id));
-                else if (symbol.length > 1) {
-                    if (symbol[0] === letter) candidates.push(`${id}.1`);
-                    if (symbol[1].toUpperCase() === letter) candidates.push(`${id}.2`);
-                }
-            }
-            return candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : "?";
-        }
-
-        function formatV1Unicode(codeStr) {
-            if (codeStr.includes(".")) {
-                const [p0, p1] = codeStr.split(".");
-                return `${p0}${toSubscript(p1)}`;
-            }
-            return codeStr;
-        }
-
-        function decV1(s) {
-            s = s.trim();
-            if (!s) return "";
-            let converted = "";
-            for (const char of s) {
-                if (REV_SUB[char] !== undefined) {
-                    if (!converted.includes(".")) converted += ".";
-                    converted += REV_SUB[char];
-                } else {
-                    converted += char;
-                }
-            }
-            let val, idx = "";
-            if (converted.includes(".")) {
-                const parts = converted.split(".");
-                val = parseInt(parts[0], 10);
-                idx = parts[1];
-            } else {
-                val = parseInt(converted, 10);
-            }
-            if (DATA_MAP[val]) {
-                const sym = DATA_MAP[val][2];
-                return (idx === "" || idx === "1") ? sym[0].toUpperCase() : (sym[1] ? sym[1].toUpperCase() : "?");
-            }
-            return "?";
-        }
-
-        function encV2(letter) {
-            const candidates = [];
-            for (const [, [group, period, symbol]] of Object.entries(DATA_MAP)) {
-                if (symbol === letter) candidates.push(`${group}.${period}`);
-                else if (symbol.length > 1) {
-                    if (symbol[0] === letter) candidates.push(`${group}.${period}1`);
-                    if (symbol[1].toUpperCase() === letter) candidates.push(`${group}.${period}2`);
-                }
-            }
-            return candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : "?";
-        }
-
-        function formatV2Unicode(codeStr) {
-            if (codeStr.includes(".")) {
-                const [g, rest] = codeStr.split(".");
-                const o = rest[0];
-                const sub = rest.length > 1 ? rest[1] : "";
-                return `${g}${toSubscript(sub)}${toSuperscript(o)}`;
-            }
-            return codeStr;
-        }
-
-        function decV2(s) {
-            s = s.trim();
-            if (!s) return "";
-            if (s.includes(".")) {
-                const [gStr, rest] = s.split(".");
-                const g = parseInt(gStr, 10);
-                const o = parseInt(rest[0], 10);
-                const pos = rest.length > 1 ? rest[1] : "";
-                for (const [, [vg, vo, vs]] of Object.entries(DATA_MAP)) {
-                    if (vg === g && vo === o) {
-                        return (pos === "2" && vs.length > 1) ? vs[1].toUpperCase() : vs[0].toUpperCase();
-                    }
-                }
-                return "?";
-            }
-            let gPart = "", oPart = "", subPart = "";
-            for (const char of s) {
-                if (REV_SUP[char] !== undefined) oPart += REV_SUP[char];
-                else if (REV_SUB[char] !== undefined) subPart += REV_SUB[char];
-                else gPart += char;
-            }
-            if (!gPart || !oPart) return "?";
-            const g = parseInt(gPart, 10), o = parseInt(oPart, 10);
-            for (const [, [vg, vo, vs]] of Object.entries(DATA_MAP)) {
-                if (vg === g && vo === o) {
-                    return (subPart === "2" && vs.length > 1) ? vs[1].toUpperCase() : vs[0].toUpperCase();
-                }
-            }
-            return "?";
-        }
-
-        function encV3(letter) {
-            const candidates = [];
-            for (const [, [group, period, symbol]] of Object.entries(DATA_MAP)) {
-                if (symbol === letter) candidates.push(`${period}.${group}.0`);
-                else if (symbol.length > 1) {
-                    if (symbol[0] === letter) candidates.push(`${period}.${group}.1`);
-                    if (symbol[1].toUpperCase() === letter) candidates.push(`${period}.${group}.2`);
-                }
-            }
-            return candidates.length ? candidates[Math.floor(Math.random() * candidates.length)] : "?";
-        }
-
-        function formatV3Unicode(codeStr) {
-            if (codeStr.includes(".")) {
-                const [oVal, gVal, pos] = codeStr.split(".");
-                const unicodeG = toSubscript(gVal);
-                const unicodePos = (pos === "1" || pos === "2") ? toSuperscript(pos) : "";
-                return `${oVal}${unicodeG}${unicodePos}`;
-            }
-            return codeStr;
-        }
-
-        function decV3(s) {
-            s = s.trim();
-            if (!s) return "?";
-            let period, group, position = 0;
-            if (s.includes(".")) {
-                const parts = s.split(".");
-                if (parts.length !== 3) return "?";
-                period = parseInt(parts[0], 10);
-                group = parseInt(parts[1], 10);
-                position = parseInt(parts[2], 10);
-            } else {
-                let pPart = "", gPart = "", posPart = "", section = "period";
-                for (const char of s) {
-                    if (REV_SUB[char] !== undefined) { gPart += REV_SUB[char]; section = "group"; }
-                    else if (REV_SUP[char] !== undefined) { posPart += REV_SUP[char]; section = "position"; }
-                    else if (/\d/.test(char)) {
-                        if (section === "period") pPart += char;
-                        else return "?";
-                    } else return "?";
-                }
-                if (!pPart || !gPart) return "?";
-                period = parseInt(pPart, 10);
-                group = parseInt(gPart, 10);
-                position = posPart ? parseInt(posPart, 10) : 0;
-            }
-            if (![0, 1, 2].includes(position)) return "?";
-            for (const [, [elGroup, elPeriod, symbol]] of Object.entries(DATA_MAP)) {
-                if (elPeriod === period && elGroup === group) {
-                    if (position === 2) return symbol.length > 1 ? symbol[1].toUpperCase() : "?";
-                    return symbol[0].toUpperCase();
-                }
-            }
-            return "?";
-        }
-
-        const STORAGE_KEY = "koder_global_store_v1";
-
-        function getInitialStore() {
-            const raw = localStorage.getItem(STORAGE_KEY);
-            const defaultData = {
-                likes: 0,
-                comments: [],
-                user_data: {
-                    "admin": {
-                        password: "",
-                        saved_nick: "Właściciel",
-                        history: [],
-                        notepad: "Witaj w systemie Koder!",
-                        has_liked: false,
-                        theme_color: "#2563EB",
-                        bg_color: "#F8FAFC",
-                        clear_btn_color: "#10B981",
-                        staff_bar_color: "#EF4444",
-                        can_reset_passwords: true
-                    }
-                },
-                moderators: [],
-                admins: [],
-                vips: [],
-                staff_chat: [],
-                staff_dms: [],
-                support_chat: [],
-                password_resets: [],
-                announcement: "Witamy w nowoczesnej webowej wersji systemu KODER!",
-                announcement_font: "sans-serif",
-                announcement_size: 16,
-                announcement_bg_color: "#EFF6FF",
-                default_theme_color: "#2563EB",
-                default_bg_color: "#F8FAFC",
-                default_clear_btn_color: "#10B981"
-            };
-            if (!raw) {
-                localStorage.setItem(STORAGE_KEY, JSON.stringify(defaultData));
-                return defaultData;
-            }
-            try {
-                return { ...defaultData, ...JSON.parse(raw) };
-            } catch {
-                return defaultData;
-            }
-        }
-
-        let state = {
-            store: getInitialStore(),
-            currentUser: sessionStorage.getItem("koder_user") || "",
-            authenticated: sessionStorage.getItem("koder_auth") === "true",
-            kodyAuth: sessionStorage.getItem("koder_kody_auth") === "true",
-            admin2Auth: sessionStorage.getItem("koder_admin2_auth") === "true",
-            emulatedRole: "Właściciel/Admin (Domyślny)",
-            proto: "Kod 1",
-            mode: "Koduj",
-            activeTab: "main",
-            supportOpen: false,
-            lastOutput: ""
-        };
-
-        function saveStore() {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(state.store));
-        }
-
-        function showToast(msg, type = "info") {
-            const container = document.getElementById("toast-container");
-            const colors = {
-                success: "bg-emerald-600 text-white",
-                error: "bg-rose-600 text-white",
-                warning: "bg-amber-500 text-white",
-                info: "bg-slate-800 text-white"
-            };
-            const el = document.createElement("div");
-            el.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center justify-between transition-all duration-300 pointer-events-auto`;
-            el.innerHTML = `<span>${msg}</span>`;
-            container.appendChild(el);
-            setTimeout(() => {
-                el.classList.add("opacity-0", "-translate-y-2");
-                setTimeout(() => el.remove(), 300);
-            }, 3500);
-        }
-
-        function copyText(text) {
-            const temp = document.createElement("textarea");
-            temp.value = text;
-            document.body.appendChild(temp);
-            temp.select();
-            document.execCommand("copy");
-            document.body.removeChild(temp);
-            showToast("Skopiowano do schowka!", "success");
-        }
-
-        function cleanupExpiredAccounts() {
-            const now = Date.now() / 1000;
-            let changed = false;
-            for (const [k, v] of Object.entries(state.store.user_data)) {
-                if (v && v.expire_at && now > v.expire_at) {
-                    delete state.store.user_data[k];
-                    state.store.admins = state.store.admins.filter(x => x !== k);
-                    state.store.moderators = state.store.moderators.filter(x => x !== k);
-                    state.store.vips = state.store.vips.filter(x => x !== k);
-                    changed = true;
-                }
-            }
-            if (changed) saveStore();
-        }
-
-        function loginUser(key, isAuth = false) {
-            state.currentUser = key;
-            state.authenticated = isAuth;
-            sessionStorage.setItem("koder_user", key);
-            sessionStorage.setItem("koder_auth", isAuth ? "true" : "false");
-            render();
-        }
-
-        function logoutUser() {
-            state.currentUser = "";
-            state.authenticated = false;
-            state.kodyAuth = false;
-            state.admin2Auth = false;
-            state.emulatedRole = "Właściciel/Admin (Domyślny)";
-            sessionStorage.clear();
-            document.body.style.backgroundColor = "#F8FAFC";
-            document.body.style.color = "#0F172A";
-            render();
-        }
-
-        async function render() {
-            cleanupExpiredAccounts();
-            const app = document.getElementById("app");
-
-            if (state.currentUser === "kody") {
-                if (!state.kodyAuth) {
-                    app.innerHTML = `
-                        <div class="max-w-md mx-auto mt-16 bg-white p-8 rounded-2xl shadow-xl border border-slate-200">
-                            <div class="flex items-center gap-3 mb-4 text-indigo-600">
-                                <i data-lucide="shield-check" class="w-8 h-8"></i>
-                                <h1 class="text-2xl font-bold text-slate-900">Panel Kodów Bezpieczeństwa</h1>
-                            </div>
-                            <p class="text-sm text-slate-500 mb-6">Weryfikacja tożsamości administratora kodów.</p>
-                            <form id="kody-login-form" class="space-y-4">
-                                <input type="password" id="kody-pass" placeholder="Wpisz hasło..." class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none">
-                                <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl transition">Zaloguj do panelu</button>
-                            </form>
-                            <hr class="my-6 border-slate-200">
-                            <button onclick="logoutUser()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium py-2 rounded-xl transition text-sm">Powrót do ekranu logowania</button>
-                        </div>
-                    `;
-                    lucide.createIcons();
-                    document.getElementById("kody-login-form").onsubmit = (e) => {
-                        e.preventDefault();
-                        if (document.getElementById("kody-pass").value.trim() === "1984") {
-                            state.kodyAuth = true;
-                            sessionStorage.setItem("koder_kody_auth", "true");
-                            render();
-                        } else {
-                            showToast("Niepoprawne hasło!", "error");
-                        }
-                    };
-                    return;
-                }
-
-                let rowsHtml = "";
-                for (const [uKey, prof] of Object.entries(state.store.user_data)) {
-                    const sec = prof.sec_code || await generateAccountSecureCode(uKey);
-                    const isTemp = prof.is_temporary ? `<span class="px-2 py-0.5 text-xs bg-amber-100 text-amber-800 rounded-full">Testowe</span>` : `<span class="px-2 py-0.5 text-xs bg-slate-100 text-slate-700 rounded-full">Stałe</span>`;
-                    rowsHtml += `
-                        <tr class="border-b border-slate-100 hover:bg-slate-50">
-                            <td class="py-3 px-4 font-mono text-sm font-semibold">${uKey}</td>
-                            <td class="py-3 px-4 text-sm">${prof.saved_nick || uKey}</td>
-                            <td class="py-3 px-4 font-mono text-sm font-bold text-indigo-600">${sec}</td>
-                            <td class="py-3 px-4 text-sm">${isTemp}</td>
-                        </tr>
-                    `;
-                }
-
-                app.innerHTML = `
-                    <div class="max-w-4xl mx-auto bg-white p-6 sm:p-8 rounded-2xl shadow-lg border border-slate-200">
-                        <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
-                            <div>
-                                <h1 class="text-2xl font-bold text-slate-900">Lista Kodów Bezpieczeństwa</h1>
-                                <p class="text-sm text-slate-500">Podgląd kodów weryfikacyjnych wszystkich kont w bazie.</p>
-                            </div>
-                            <button onclick="logoutUser()" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-medium text-sm transition">Wyloguj z panelu</button>
-                        </div>
-                        <div class="overflow-x-auto rounded-xl border border-slate-200">
-                            <table class="w-full text-left border-collapse">
-                                <thead>
-                                    <tr class="bg-slate-100 text-slate-600 text-xs uppercase">
-                                        <th class="py-3 px-4">Klucz / Login</th>
-                                        <th class="py-3 px-4">Nick</th>
-                                        <th class="py-3 px-4">Kod Bezpieczeństwa</th>
-                                        <th class="py-3 px-4">Typ konta</th>
-                                    </tr>
-                                </thead>
-                                <tbody>${rowsHtml || '<tr><td colspan="4" class="p-4 text-center text-slate-500">Brak kont</td></tr>'}</tbody>
-                            </table>
-                        </div>
-                    </div>
-                `;
-                return;
-            }
-
-            if (state.currentUser === "admin2") {
-                if (!state.admin2Auth) {
-                    app.innerHTML = `
-                        <div class="max-w-md mx-auto mt-12 bg-white p-8 rounded-2xl shadow-xl border-2 border-rose-500">
-                            <h1 class="text-2xl font-extrabold text-rose-600 mb-2">SYSTEM RATUNKOWY (admin2)</h1>
-                            <p class="text-sm text-slate-500 mb-6">Wymagana podwójna autoryzacja awaryjna.</p>
-                            <form id="a2-login" class="space-y-4">
-                                <input type="password" id="a2-p1" placeholder="Pierwsze hasło ratunkowe..." class="w-full px-4 py-2.5 rounded-xl border border-slate-300 outline-none focus:border-rose-500">
-                                <input type="password" id="a2-p2" placeholder="Drugie hasło ratunkowe..." class="w-full px-4 py-2.5 rounded-xl border border-slate-300 outline-none focus:border-rose-500">
-                                <button type="submit" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 rounded-xl transition">Uzyskaj dostęp awaryjny</button>
-                            </form>
-                            <button onclick="logoutUser()" class="mt-4 w-full bg-slate-100 hover:bg-slate-200 text-slate-700 py-2 rounded-xl text-sm">Anuluj i wróć</button>
-                        </div>
-                    `;
-                    document.getElementById("a2-login").onsubmit = (e) => {
-                        e.preventDefault();
-                        const p1 = document.getElementById("a2-p1").value.trim();
-                        const p2 = document.getElementById("a2-p2").value.trim();
-                        if (p1 === "Przyrodnik1" && p2 === "Ignacy") {
-                            state.admin2Auth = true;
-                            sessionStorage.setItem("koder_admin2_auth", "true");
-                            render();
-                        } else {
-                            showToast("Błędne hasła ratunkowe!", "error");
-                        }
-                    };
-                    return;
-                }
-
-                const usersKeys = Object.keys(state.store.user_data).filter(k => k !== "admin2").sort();
-                const resetsHtml = state.store.password_resets.map((r) => `
-                    <div class="p-3 bg-amber-50 border border-amber-200 rounded-xl text-sm flex justify-between items-center">
-                        <div><span class="font-bold">${r.author_key}</span> (${r.sender_nick}): ${r.text}</div>
-                    </div>
-                `).join("") || `<p class="text-xs text-slate-400">Brak próśb o reset.</p>`;
-
-                const wipeHtml = usersKeys.map(k => `
-                    <div class="flex items-center justify-between py-2 px-3 bg-slate-50 rounded-lg border border-slate-200">
-                        <span class="font-mono text-sm font-medium">${k} <span class="text-slate-400">(${state.store.user_data[k].saved_nick || ''})</span></span>
-                        <button onclick="wipeAccount('${k}')" class="px-3 py-1 bg-rose-600 hover:bg-rose-700 text-white text-xs font-bold rounded-lg">Usuń</button>
-                    </div>
-                `).join("");
-
-                app.innerHTML = `
-                    <div class="max-w-5xl mx-auto space-y-6">
-                        <div class="bg-rose-600 text-white p-6 rounded-2xl shadow-lg flex flex-wrap justify-between items-center gap-4">
-                            <div>
-                                <h1 class="text-2xl font-extrabold">SYSTEM RATUNKOWY (admin2)</h1>
-                                <p class="text-rose-100 text-sm">Pełna kontrola nad bazą danych, rangami i resetem haseł.</p>
-                            </div>
-                            <div class="flex gap-2">
-                                <button onclick="loginUser('admin', true)" class="px-4 py-2 bg-white text-rose-600 font-bold rounded-xl text-sm">Przejdź na konto ADMIN</button>
-                                <button onclick="logoutUser()" class="px-4 py-2 bg-rose-800 text-white font-medium rounded-xl text-sm">Wyloguj</button>
-                            </div>
-                        </div>
-
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div class="bg-white p-6 rounded-2xl shadow border border-slate-200 space-y-4">
-                                <h2 class="font-bold text-lg">Generator Kont Testowych (20 min)</h2>
-                                <div class="grid grid-cols-2 gap-2">
-                                    <button onclick="createTestAccount('user')" class="p-2.5 bg-slate-100 hover:bg-slate-200 rounded-xl font-semibold text-sm">+ USER TEST</button>
-                                    <button onclick="createTestAccount('vip')" class="p-2.5 bg-purple-100 hover:bg-purple-200 text-purple-800 rounded-xl font-semibold text-sm">+ VIP TEST</button>
-                                    <button onclick="createTestAccount('mod')" class="p-2.5 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded-xl font-semibold text-sm">+ MOD TEST</button>
-                                    <button onclick="createTestAccount('admin')" class="p-2.5 bg-rose-100 hover:bg-rose-200 text-rose-800 rounded-xl font-semibold text-sm">+ ADMIN TEST</button>
-                                </div>
-                            </div>
-
-                            <div class="bg-white p-6 rounded-2xl shadow border border-slate-200 space-y-4">
-                                <h2 class="font-bold text-lg">Awaryjny Reset Hasła</h2>
-                                <div class="space-y-2 max-h-28 overflow-y-auto">${resetsHtml}</div>
-                                <form id="a2-reset-form" class="space-y-2">
-                                    <input type="text" id="a2-rk" placeholder="Klucz konta (ID)..." class="w-full px-3 py-2 border rounded-xl text-sm">
-                                    <input type="text" id="a2-rc" placeholder="6-cyfrowy Kod Bezpieczeństwa..." class="w-full px-3 py-2 border rounded-xl text-sm">
-                                    <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-2 rounded-xl text-sm">Usuń hasło konta</button>
-                                </form>
-                            </div>
-                        </div>
-
-                        <div class="bg-white p-6 rounded-2xl shadow border border-slate-200 space-y-4">
-                            <h2 class="font-bold text-lg text-rose-600">Permanentne Wymazywanie Kont (Wipe)</h2>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-64 overflow-y-auto">
-                                ${wipeHtml || '<p class="text-sm text-slate-400">Brak innych kont.</p>'}
-                            </div>
-                        </div>
-                    </div>
-                `;
-
-                document.getElementById("a2-reset-form").onsubmit = async (e) => {
-                    e.preventDefault();
-                    const rk = document.getElementById("a2-rk").value.trim();
-                    const rc = document.getElementById("a2-rc").value.trim();
-                    const expected = await generateAccountSecureCode(rk);
-                    if (state.store.user_data[rk] && rc === expected) {
-                        state.store.user_data[rk].password = "";
-                        state.store.password_resets = state.store.password_resets.filter(m => m.author_key !== rk);
-                        saveStore();
-                        showToast(`Hasło dla ${rk} zostało usunięte!`, "success");
-                        render();
-                    } else {
-                        showToast("Błędny klucz konta lub nieprawidłowy kod!", "error");
-                    }
-                };
-                return;
-            }
-
-            if (!state.currentUser) {
-                app.innerHTML = `
-                    <div class="max-w-md mx-auto mt-10 bg-white p-8 rounded-3xl shadow-xl border border-slate-200">
-                        <div class="text-center mb-6">
-                            <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-blue-600 text-white mb-3 shadow-lg shadow-blue-200">
-                                <i data-lucide="atom" class="w-8 h-8"></i>
-                            </div>
-                            <h1 class="text-3xl font-extrabold tracking-tight text-slate-900">KODER</h1>
-                            <p class="text-sm text-slate-500 mt-1">Uniwersalny system kodowania pierwiastkami</p>
-                        </div>
-
-                        <div class="flex bg-slate-100 p-1 rounded-xl mb-6">
-                            <button id="tab-btn-login" class="flex-1 py-2 text-sm font-bold rounded-lg bg-white shadow text-slate-900 transition">Zaloguj się</button>
-                            <button id="tab-btn-reg" class="flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-900 transition">Załóż konto</button>
-                        </div>
-
-                        <form id="login-form" class="space-y-4">
-                            <div>
-                                <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Klucz konta (Login)</label>
-                                <input type="text" id="log-key" placeholder="np. admin, kody, admin2 lub własny login" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none" required>
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Hasło (jeśli ustawiono)</label>
-                                <input type="password" id="log-pass" placeholder="Wpisz hasło..." class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none">
-                            </div>
-                            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-md transition">Wejdź do systemu</button>
-                        </form>
-
-                        <form id="reg-form" class="space-y-4 hidden">
-                            <div>
-                                <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Wybierz unikalny klucz (Login)</label>
-                                <input type="text" id="reg-key" placeholder="np. janek2026" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none" required>
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Twój podpis / Nick</label>
-                                <input type="text" id="reg-nick" placeholder="np. Janek" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none">
-                            </div>
-                            <div>
-                                <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Hasło (opcjonalne)</label>
-                                <input type="password" id="reg-pass" placeholder="Zostaw puste dla logowania kluczem" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none">
-                            </div>
-                            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl shadow-md transition">Utwórz nowe konto</button>
-                        </form>
-                    </div>
-                `;
-                lucide.createIcons();
-
-                const btnLogin = document.getElementById("tab-btn-login");
-                const btnReg = document.getElementById("tab-btn-reg");
-                const formLogin = document.getElementById("login-form");
-                const formReg = document.getElementById("reg-form");
-
-                btnLogin.onclick = () => {
-                    formLogin.classList.remove("hidden");
-                    formReg.classList.add("hidden");
-                    btnLogin.className = "flex-1 py-2 text-sm font-bold rounded-lg bg-white shadow text-slate-900 transition";
-                    btnReg.className = "flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-900 transition";
-                };
-                btnReg.onclick = () => {
-                    formReg.classList.remove("hidden");
-                    formLogin.classList.add("hidden");
-                    btnReg.className = "flex-1 py-2 text-sm font-bold rounded-lg bg-white shadow text-slate-900 transition";
-                    btnLogin.className = "flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-900 transition";
-                };
-
-                formLogin.onsubmit = (e) => {
-                    e.preventDefault();
-                    const k = document.getElementById("log-key").value.trim();
-                    const p = document.getElementById("log-pass").value.trim();
-                    if (k === "admin2" || k === "kody") {
-                        loginUser(k, false);
-                        return;
-                    }
-                    const prof = state.store.user_data[k];
-                    if (!prof) {
-                        showToast("Takie konto nie istnieje. Załóż je w zakładce obok!", "error");
-                        return;
-                    }
-                    if (prof.password && prof.password !== p) {
-                        showToast("Nieprawidłowe hasło!", "error");
-                        return;
-                    }
-                    loginUser(k, true);
-                    showToast("Zalogowano pomyślnie!", "success");
-                };
-
-                formReg.onsubmit = async (e) => {
-                    e.preventDefault();
-                    const k = document.getElementById("reg-key").value.trim();
-                    const nick = document.getElementById("reg-nick").value.trim() || k;
-                    const p = document.getElementById("reg-pass").value.trim();
-                    if (!k || k === "admin2" || k === "kody") {
-                        showToast("Niedozwolony klucz konta!", "error");
-                        return;
-                    }
-                    if (state.store.user_data[k]) {
-                        showToast("Ten klucz jest już zajęty!", "error");
-                        return;
-                    }
-                    state.store.user_data[k] = {
-                        history: [],
-                        notepad: "",
-                        has_liked: false,
-                        saved_nick: nick,
-                        password: p,
-                        sec_code: await generateAccountSecureCode(k),
-                        theme_color: state.store.default_theme_color,
-                        bg_color: state.store.default_bg_color,
-                        clear_btn_color: state.store.default_clear_btn_color,
-                        staff_bar_color: "#EF4444",
-                        can_reset_passwords: false
-                    };
-                    saveStore();
-                    loginUser(k, true);
-                    showToast("Konto zostało utworzone!", "success");
-                };
-                return;
-            }
-
-            const userProfile = state.store.user_data[state.currentUser];
-            if (!userProfile) {
-                logoutUser();
-                return;
-            }
-
-            if (userProfile.password && !state.authenticated) {
-                const secCode = await generateAccountSecureCode(state.currentUser);
-                app.innerHTML = `
-                    <div class="max-w-md mx-auto mt-12 bg-white p-8 rounded-2xl shadow-xl border border-slate-200 space-y-6">
-                        <div>
-                            <h2 class="text-xl font-bold text-slate-900">Konto zabezpieczone hasłem</h2>
-                            <p class="text-sm text-slate-500">Konto: <span class="font-mono font-bold">${state.currentUser}</span></p>
-                        </div>
-                        <form id="unlock-form" class="space-y-4">
-                            <input type="password" id="unlock-pass" placeholder="Wpisz hasło..." class="w-full px-4 py-2.5 rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-blue-500" required>
-                            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl">Odblokuj dostęp</button>
-                        </form>
-                        <hr class="border-slate-200">
-                        <div class="space-y-3">
-                            <h3 class="text-sm font-bold text-slate-700">Zapomniałeś hasła?</h3>
-                            <p class="text-xs text-slate-500">Podaj swój 6-cyfrowy Kod Bezpieczeństwa, aby wysłać prośbę o reset.</p>
-                            <form id="req-reset-form" class="flex gap-2">
-                                <input type="text" id="req-code" maxlength="6" placeholder="123456" class="flex-1 px-3 py-2 border rounded-xl text-sm font-mono">
-                                <button type="submit" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl text-xs">Wyślij prośbę</button>
-                            </form>
-                        </div>
-                        <button onclick="logoutUser()" class="w-full text-xs text-slate-500 hover:underline">Zaloguj na inne konto</button>
-                    </div>
-                `;
-                document.getElementById("unlock-form").onsubmit = (e) => {
-                    e.preventDefault();
-                    if (document.getElementById("unlock-pass").value.trim() === userProfile.password) {
-                        state.authenticated = true;
-                        sessionStorage.setItem("koder_auth", "true");
-                        render();
-                    } else {
-                        showToast("Nieprawidłowe hasło!", "error");
-                    }
-                };
-                document.getElementById("req-reset-form").onsubmit = (e) => {
-                    e.preventDefault();
-                    const code = document.getElementById("req-code").value.trim();
-                    if (code !== secCode) {
-                        showToast("Nieprawidłowy Kod Bezpieczeństwa!", "error");
-                        return;
-                    }
-                    state.store.password_resets.push({
-                        sender_nick: userProfile.saved_nick || state.currentUser,
-                        time: new Date().toLocaleString(),
-                        text: `Prośba o reset hasła (Kod: ${code})`,
-                        author_key: state.currentUser
-                    });
-                    saveStore();
-                    showToast("Prośba o reset wysłana do administracji!", "success");
-                };
-                return;
-            }
-
-            const isRealRootAdmin = state.currentUser === "admin";
-            const isRealPromotedAdmin = state.store.admins.includes(state.currentUser);
-            const isRealAdmin = isRealRootAdmin || isRealPromotedAdmin;
-            const isRealMod = state.store.moderators.includes(state.currentUser);
-
-            let isAdmin = isRealAdmin;
-            let isMod = isRealMod;
-            let isVip = state.store.vips.includes(state.currentUser);
-
-            if (isRealAdmin && state.emulatedRole !== "Właściciel/Admin (Domyślny)") {
-                isAdmin = false;
-                isMod = state.emulatedRole === "Moderator";
-                isVip = state.emulatedRole === "VIP";
-            }
-
-            const isStaff = isAdmin || isMod;
-            const hasKod3 = isVip || isStaff;
-
-            let badgeLabel = "UŻYTKOWNIK";
-            let badgeDesc = "Standardowy dostęp (Kody 1–2)";
-            let badgeClass = "bg-slate-800 text-white border-2 border-slate-600 shadow-sm";
-            let bannerClass = "bg-slate-50 border-slate-200";
-            let badgeIcon = "user";
-
-            if (isAdmin) {
-                badgeLabel = isRealRootAdmin ? "WŁAŚCICIEL SYSTEMU" : "ADMINISTRATOR";
-                badgeDesc = "Pełne uprawnienia + Kody 1–3 + Panel Staffu";
-                badgeClass = "bg-gradient-to-r from-rose-600 to-red-500 text-white border-2 border-rose-300 shadow-md shadow-rose-200";
-                bannerClass = "bg-rose-50/70 border-rose-200";
-                badgeIcon = "crown";
-            } else if (isMod) {
-                badgeLabel = "MODERATOR";
-                badgeDesc = "Moderacja społeczności + Kody 1–3 + Chat Staffu";
-                badgeClass = "bg-gradient-to-r from-amber-500 to-orange-500 text-white border-2 border-amber-200 shadow-md shadow-amber-200";
-                bannerClass = "bg-amber-50/70 border-amber-200";
-                badgeIcon = "shield";
-            } else if (isVip) {
-                badgeLabel = "VIP";
-                badgeDesc = "Rozszerzony dostęp + Odblokowany Kod 3";
-                badgeClass = "bg-gradient-to-r from-purple-600 to-indigo-600 text-white border-2 border-purple-300 shadow-md shadow-purple-200";
-                bannerClass = "bg-purple-50/70 border-purple-200";
-                badgeIcon = "sparkles";
-            }
-
-            const themeColor = userProfile.theme_color || "#2563EB";
-            const bgColor = userProfile.bg_color || "#F8FAFC";
-            const btnColor = userProfile.clear_btn_color || "#10B981";
-            document.body.style.backgroundColor = bgColor;
-
-            const mySecCode = await generateAccountSecureCode(state.currentUser);
-
-            const annBg = state.store.announcement_bg_color || "#EFF6FF";
-            const annFont = state.store.announcement_font || "sans-serif";
-            const annSize = state.store.announcement_size || 16;
-
-            const historyHtml = (userProfile.history || []).map(item => `
-                <div class="p-2.5 bg-slate-50 border border-slate-200 rounded-lg font-mono text-xs flex justify-between items-center gap-2">
-                    <span class="truncate">${item}</span>
-                    <button onclick="copyText('${item.split('-> ')[1]?.replace(/'/g, "\\'") || ''}')" class="text-slate-400 hover:text-slate-700 shrink-0" title="Kopiuj wynik">
-                        <i data-lucide="copy" class="w-3.5 h-3.5"></i>
-                    </button>
-                </div>
-            `).join("") || `<p class="text-xs text-slate-400 text-center py-6">Brak zapisanych operacji.</p>`;
-
-            const commentsHtml = (state.store.comments || []).map((c, idx) => `
-                <div class="p-3.5 bg-white border border-slate-200 rounded-xl flex justify-between items-start gap-3">
-                    <div class="text-sm text-slate-800 whitespace-pre-line">${c.text}</div>
-                    ${(isStaff || isRealAdmin || c.author_key === state.currentUser) ? `
-                        <button onclick="deleteComment(${idx})" class="text-rose-500 hover:text-rose-700 text-xs font-bold shrink-0">Usuń</button>
-                    ` : ''}
-                </div>
-            `).join("") || `<p class="text-xs text-slate-400">Brak komentarzy. Bądź pierwszy!</p>`;
-
-            app.innerHTML = `
-                <header class="flex flex-wrap items-center justify-between gap-4 bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mb-6">
-                    <div class="flex flex-wrap items-center gap-4">
-                        <div class="w-12 h-12 rounded-xl flex items-center justify-center text-white shadow shrink-0" style="background-color: ${themeColor}">
-                            <i data-lucide="atom" class="w-7 h-7"></i>
-                        </div>
-                        <div>
-                            <h1 class="text-2xl font-extrabold tracking-tight text-slate-900 leading-none mb-1.5">KODER</h1>
-                            <p class="text-xs text-slate-500">Konto: <span class="font-semibold text-slate-700">${userProfile.saved_nick || state.currentUser}</span> (<span class="font-mono">${state.currentUser}</span>)</p>
-                        </div>
-
-                        <div class="flex items-center gap-3 px-3.5 py-2 rounded-2xl border ${bannerClass}">
-                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-black tracking-wider uppercase ${badgeClass}">
-                                <i data-lucide="${badgeIcon}" class="w-3.5 h-3.5"></i>
-                                ${badgeLabel}
-                            </span>
-                            <span class="hidden sm:inline text-xs font-medium text-slate-600">${badgeDesc}</span>
-                        </div>
-                    </div>
-
-                    <div class="flex flex-wrap items-center gap-3">
-                        ${isRealAdmin ? `
-                            <select id="emulation-select" class="text-xs font-semibold bg-slate-100 border border-slate-300 rounded-xl px-3 py-2 outline-none">
-                                ${["Właściciel/Admin (Domyślny)", "Moderator", "VIP", "Zwykły Użytkownik"].map(r =>
-                                    `<option value="${r}" ${state.emulatedRole === r ? 'selected' : ''}>Podgląd: ${r}</option>`
-                                ).join("")}
-                            </select>
-                        ` : ''}
-                        <button onclick="logoutUser()" class="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold rounded-xl text-xs transition flex items-center gap-1.5">
-                            <i data-lucide="log-out" class="w-4 h-4"></i> Wyloguj
-                        </button>
-                    </div>
-                </header>
-
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                    <div class="lg:col-span-7 space-y-6">
-                        ${isStaff ? `
-                            <div class="flex gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm">
-                                <button onclick="switchMainTab('main')" class="flex-1 py-2 rounded-xl text-sm font-bold transition ${state.activeTab === 'main' ? 'text-white shadow' : 'text-slate-600 hover:bg-slate-100'}" style="${state.activeTab === 'main' ? `background-color:${themeColor}` : ''}">Panel Kodowania</button>
-                                <button onclick="switchMainTab('staff_chat')" class="flex-1 py-2 rounded-xl text-sm font-bold transition ${state.activeTab === 'staff_chat' ? 'text-white shadow' : 'text-slate-600 hover:bg-slate-100'}" style="${state.activeTab === 'staff_chat' ? `background-color:${themeColor}` : ''}">Prywatny Chat Staffu</button>
-                            </div>
-                        ` : ''}
-
-                        ${state.activeTab === 'main' ? `
-                            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-5">
-                                <div>
-                                    <label class="block text-xs font-bold uppercase text-slate-400 mb-2">1. Wybierz system szyfrowania</label>
-                                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
-                                        ${["Kod 1", "Kod 2", ...(hasKod3 ? ["Kod 3"] : [])].map(p => `
-                                            <button onclick="setProto('${p}')" class="py-2.5 px-4 rounded-xl font-bold text-sm border-2 transition ${state.proto === p ? 'text-white border-transparent shadow-md' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}" style="${state.proto === p ? `background-color:${themeColor}` : ''}">
-                                                ${p} ${p === 'Kod 3' ? '✨' : ''}
-                                            </button>
-                                        `).join("")}
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <label class="block text-xs font-bold uppercase text-slate-400 mb-2">2. Wybierz operację</label>
-                                    <div class="grid grid-cols-2 gap-2.5">
-                                        ${["Koduj", "Odkoduj"].map(m => `
-                                            <button onclick="setMode('${m}')" class="py-2.5 px-4 rounded-xl font-bold text-sm border-2 transition ${state.mode === m ? 'text-white border-transparent shadow-md' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}" style="${state.mode === m ? `background-color:${themeColor}` : ''}">
-                                                ${m}
-                                            </button>
-                                        `).join("")}
-                                    </div>
-                                </div>
-
-                                <div>
-                                    <label class="block text-xs font-bold uppercase text-slate-400 mb-2">3. Wprowadź tekst lub kod</label>
-                                    <div class="flex gap-2">
-                                        <input type="text" id="encoder-input" placeholder="${state.mode === 'Koduj' ? 'Np. Tajna wiadomość...' : 'Np. 15 8 7₁ ...'}" class="flex-1 px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 outline-none text-base font-medium">
-                                        <button onclick="processEncoder()" class="px-6 py-3 rounded-xl font-bold text-white shadow-md transition hover:opacity-90" style="background-color: ${btnColor}">
-                                            Wykonaj
-                                        </button>
-                                    </div>
-                                </div>
-
-                                ${state.lastOutput ? `
-                                    <div class="p-4 bg-slate-900 text-white rounded-2xl space-y-2">
-                                        <div class="flex justify-between items-center">
-                                            <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Wynik operacji (${state.proto}):</span>
-                                            <button onclick="copyText('${state.lastOutput.replace(/'/g, "\\'")}')" class="px-3 py-1 bg-white/10 hover:bg-white/20 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
-                                                <i data-lucide="copy" class="w-3.5 h-3.5"></i> Kopiuj wynik
-                                            </button>
-                                        </div>
-                                        <div class="text-xl sm:text-2xl font-bold tracking-wide break-all font-mono text-emerald-400">${state.lastOutput}</div>
-                                    </div>
-                                ` : ''}
-                            </div>
-                        ` : renderStaffChatSection(btnColor)}
-
-                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
-                            <div class="flex items-center gap-2">
-                                <i data-lucide="megaphone" class="w-5 h-5 text-blue-600"></i>
-                                <h2 class="font-bold text-lg text-slate-900">Tablica Ogłoszeń</h2>
-                            </div>
-                            <div class="p-4 rounded-xl border-l-4 border-blue-500" style="background-color: ${annBg}; font-family: ${annFont}; font-size: ${annSize}px; color: #0f172a;">
-                                ${state.store.announcement}
-                            </div>
-
-                            ${isStaff ? `
-                                <details class="pt-2">
-                                    <summary class="text-xs font-bold text-slate-500 cursor-pointer hover:text-slate-800">Edytuj ogłoszenie (Kadra)</summary>
-                                    <div class="mt-3 space-y-3 p-4 bg-slate-50 rounded-xl border border-slate-200">
-                                        <textarea id="ann-text-input" rows="2" class="w-full p-2.5 border rounded-xl text-sm">${state.store.announcement}</textarea>
-                                        <div class="flex flex-wrap gap-3 items-center">
-                                            <select id="ann-font-input" class="px-3 py-1.5 border rounded-lg text-xs bg-white">
-                                                <option value="sans-serif" ${annFont === 'sans-serif' ? 'selected' : ''}>Bezszeryfowa</option>
-                                                <option value="serif" ${annFont === 'serif' ? 'selected' : ''}>Szeryfowa</option>
-                                                <option value="monospace" ${annFont === 'monospace' ? 'selected' : ''}>Monospace</option>
-                                            </select>
-                                            <input type="number" id="ann-size-input" min="12" max="32" value="${annSize}" class="w-20 px-2.5 py-1.5 border rounded-lg text-xs">
-                                            <input type="color" id="ann-bg-input" value="${annBg}" class="w-10 h-8 rounded cursor-pointer">
-                                            <button onclick="saveAnnouncement()" class="px-4 py-1.5 bg-blue-600 text-white text-xs font-bold rounded-lg ml-auto">Zapisz ogłoszenie</button>
-                                        </div>
-                                    </div>
-                                </details>
-                            ` : ''}
-                        </div>
-
-                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
-                            <div class="flex flex-wrap items-center justify-between gap-4">
-                                <h2 class="font-bold text-lg text-slate-900">Społeczność i Opinie</h2>
-                                <button onclick="toggleLike()" class="px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-2 transition ${userProfile.has_liked ? 'bg-rose-100 text-rose-600' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
-                                    <i data-lucide="heart" class="w-4 h-4 ${userProfile.has_liked ? 'fill-rose-600' : ''}"></i>
-                                    ${userProfile.has_liked ? 'Polubiono' : 'Polub stronę'} (${state.store.likes || 0})
-                                </button>
-                            </div>
-
-                            <form id="comment-form" class="flex gap-2">
-                                <input type="text" id="comment-input" placeholder="Napisz komentarz o stronie..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-500">
-                                <button type="submit" class="px-5 py-2.5 rounded-xl font-bold text-white text-sm" style="background-color: ${btnColor}">Dodaj</button>
-                            </form>
-
-                            <div class="space-y-2.5 max-h-64 overflow-y-auto">
-                                ${commentsHtml}
-                            </div>
-                        </div>
-                    </div>
-
-                    <div class="lg:col-span-5 space-y-6">
-                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-3">
-                            <div class="flex items-center justify-between">
-                                <h2 class="font-bold text-base text-slate-900 flex items-center gap-2">
-                                    <i data-lucide="history" class="w-4 h-4 text-slate-500"></i> Historia operacji
-                                </h2>
-                                <button onclick="clearHistory()" class="text-xs text-rose-600 hover:underline font-semibold">Wyczyść</button>
-                            </div>
-                            <div class="space-y-2 max-h-52 overflow-y-auto">
-                                ${historyHtml}
-                            </div>
-                        </div>
-
-                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-3">
-                            <div class="flex items-center justify-between">
-                                <h2 class="font-bold text-base text-slate-900 flex items-center gap-2">
-                                    <i data-lucide="notebook-pen" class="w-4 h-4 text-slate-500"></i> Prywatny Notatnik
-                                </h2>
-                                <span class="text-[11px] text-emerald-600 font-semibold">Auto-zapis</span>
-                            </div>
-                            <textarea id="notepad-area" rows="4" placeholder="Zapisz swoje notatki lub tajne kody..." class="w-full p-3 rounded-xl border border-slate-200 bg-amber-50/30 text-sm outline-none focus:border-blue-400">${userProfile.notepad || ''}</textarea>
-                        </div>
-
-                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
-                            <div class="flex items-center justify-between">
-                                <h2 class="font-bold text-base text-slate-900 flex items-center gap-2">
-                                    <i data-lucide="life-buoy" class="w-4 h-4 text-blue-600"></i> Centrum Pomocy (Support)
-                                </h2>
-                                <button onclick="toggleSupport()" class="text-xs font-bold px-3 py-1 bg-blue-50 text-blue-600 rounded-lg">
-                                    ${state.supportOpen ? 'Zwiń' : 'Otwórz'}
-                                </button>
-                            </div>
-                            ${state.supportOpen ? renderSupportSection(isStaff, btnColor) : `<p class="text-xs text-slate-400">Kliknij „Otwórz”, aby skontaktować się z administracją.</p>`}
-                        </div>
-
-                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
-                            <h2 class="font-bold text-base text-slate-900 flex items-center gap-2">
-                                <i data-lucide="settings" class="w-4 h-4 text-slate-500"></i> Ustawienia Konta i Wyglądu
-                            </h2>
-
-                            <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-1">
-                                <div class="text-slate-500">Twój osobisty Kod Bezpieczeństwa (do resetu hasła):</div>
-                                <div class="font-mono text-base font-extrabold text-indigo-600 select-all">${mySecCode}</div>
-                            </div>
-
-                            <div class="space-y-2">
-                                <label class="block text-xs font-bold text-slate-500">Twój podpis (Nick)</label>
-                                <div class="flex gap-2">
-                                    <input type="text" id="nick-input" value="${userProfile.saved_nick || ''}" class="flex-1 px-3 py-2 border rounded-xl text-sm">
-                                    <button onclick="updateNick()" class="px-4 py-2 bg-slate-800 text-white text-xs font-bold rounded-xl">Zapisz</button>
-                                </div>
-                            </div>
-
-                            <div class="space-y-2">
-                                <label class="block text-xs font-bold text-slate-500">Hasło konta</label>
-                                <div class="flex gap-2">
-                                    <input type="password" id="new-pass-input" placeholder="${userProfile.password ? 'Zmień hasło...' : 'Ustaw nowe hasło...'}" class="flex-1 px-3 py-2 border rounded-xl text-sm">
-                                    <button onclick="updatePassword()" class="px-4 py-2 bg-blue-600 text-white text-xs font-bold rounded-xl">Ustaw</button>
-                                    ${userProfile.password ? `<button onclick="removePassword()" class="px-3 py-2 bg-rose-100 text-rose-600 text-xs font-bold rounded-xl">Usuń</button>` : ''}
-                                </div>
-                            </div>
-
-                            <div class="grid grid-cols-3 gap-2 pt-2">
-                                <div>
-                                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Akcent</label>
-                                    <input type="color" id="pick-theme" value="${themeColor}" class="w-full h-9 rounded-lg cursor-pointer">
-                                </div>
-                                <div>
-                                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Tło</label>
-                                    <input type="color" id="pick-bg" value="${bgColor}" class="w-full h-9 rounded-lg cursor-pointer">
-                                </div>
-                                <div>
-                                    <label class="block text-[11px] font-semibold text-slate-500 mb-1">Przyciski</label>
-                                    <input type="color" id="pick-btn" value="${btnColor}" class="w-full h-9 rounded-lg cursor-pointer">
-                                </div>
-                            </div>
-                        </div>
-
-                        ${isStaff ? renderAdminPanel(isAdmin, isRealRootAdmin) : ''}
-                    </div>
-                </div>
-            `;
-
-            lucide.createIcons();
-            attachMainListeners();
-        }
-
-        function renderStaffChatSection(btnColor) {
-            const msgs = (state.store.staff_chat || []).slice().reverse().map((m, revIdx) => {
-                const origIdx = state.store.staff_chat.length - 1 - revIdx;
-                return `
-                    <div class="p-3 rounded-xl bg-slate-50 border-l-4" style="border-color: ${m.bar_color || '#EF4444'}">
-                        <div class="flex justify-between items-center text-xs mb-1">
-                            <span class="font-bold">[${m.sender_role}] ${m.sender_nick}</span>
-                            <span class="text-slate-400">${m.time}</span>
-                        </div>
-                        <p class="text-sm text-slate-800">${m.text}</p>
-                        ${m.author_key === state.currentUser ? `<button onclick="deleteStaffMsg(${origIdx})" class="text-[11px] text-rose-500 mt-1 hover:underline">Usuń</button>` : ''}
-                    </div>
-                `;
-            }).join("") || `<p class="text-xs text-slate-400 text-center py-8">Brak wiadomości na czacie kadry.</p>`;
-
-            return `
-                <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
-                    <div class="flex justify-between items-center">
-                        <h2 class="font-bold text-lg">Prywatny Kanał Staffu</h2>
-                        <button onclick="clearStaffChat()" class="text-xs text-rose-600 font-semibold hover:underline">Wyczyść czat</button>
-                    </div>
-                    <form id="staff-chat-form" class="flex gap-2">
-                        <input type="text" id="staff-msg-input" placeholder="Wiadomość do administracji..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-sm outline-none">
-                        <button type="submit" class="px-5 py-2.5 rounded-xl font-bold text-white text-sm" style="background-color: ${btnColor}">Wyślij</button>
-                    </form>
-                    <div class="space-y-2.5 max-h-80 overflow-y-auto">${msgs}</div>
-                </div>
-            `;
-        }
-
-        function renderSupportSection(isStaff, btnColor) {
-            if (isStaff) {
-                const users = Object.keys(state.store.user_data).filter(k => k !== "admin" && !state.store.admins.includes(k) && !state.store.moderators.includes(k));
-                const allMsgs = (state.store.support_chat || []).slice().reverse().map(m => `
-                    <div class="p-2.5 bg-slate-50 rounded-lg border text-xs">
-                        <span class="text-slate-400">${m.time}</span> | <span class="font-bold">${m.sender_nick} (${m.sender_key})</span> → <span class="font-mono">${m.receiver_key}</span>:
-                        <p class="mt-1 text-slate-800">${m.text}</p>
-                    </div>
-                `).join("") || `<p class="text-xs text-slate-400">Brak zgłoszeń.</p>`;
-
-                return `
-                    <div class="space-y-3 pt-2 border-t">
-                        <form id="staff-support-reply" class="space-y-2">
-                            <select id="sup-target-user" class="w-full px-3 py-2 border rounded-xl text-xs bg-white">
-                                ${users.map(u => `<option value="${u}">${u} (${state.store.user_data[u].saved_nick || ''})</option>`).join("")}
-                            </select>
-                            <div class="flex gap-2">
-                                <input type="text" id="sup-reply-text" placeholder="Odpowiedź wsparcia..." class="flex-1 px-3 py-2 border rounded-xl text-xs">
-                                <button type="submit" class="px-4 py-2 rounded-xl text-white text-xs font-bold" style="background-color: ${btnColor}">Wyślij</button>
-                            </div>
-                        </form>
-                        <div class="space-y-2 max-h-48 overflow-y-auto">${allMsgs}</div>
-                    </div>
-                `;
-            } else {
-                const myMsgs = (state.store.support_chat || []).filter(m => m.sender_key === state.currentUser || m.receiver_key === state.currentUser).reverse().map(m => `
-                    <div class="p-2.5 rounded-xl text-xs ${m.sender_key === state.currentUser ? 'bg-blue-50 text-right ml-6' : 'bg-emerald-50 mr-6'}">
-                        <div class="font-bold text-[11px] opacity-70">${m.sender_key === state.currentUser ? 'Ty' : m.sender_role} • ${m.time}</div>
-                        <div class="mt-0.5 text-slate-800">${m.text}</div>
-                    </div>
-                `).join("") || `<p class="text-xs text-slate-400">Napisz wiadomość poniżej, aby rozpocząć rozmowę.</p>`;
-
-                return `
-                    <div class="space-y-3 pt-2 border-t">
-                        <form id="user-support-form" class="flex gap-2">
-                            <input type="text" id="user-sup-input" placeholder="Opisz swój problem..." class="flex-1 px-3 py-2 border rounded-xl text-xs">
-                            <button type="submit" class="px-4 py-2 rounded-xl text-white text-xs font-bold" style="background-color: ${btnColor}">Wyślij</button>
-                        </form>
-                        <div class="space-y-2 max-h-48 overflow-y-auto">${myMsgs}</div>
-                    </div>
-                `;
-            }
-        }
-
-        function renderAdminPanel(isAdmin, isRealRootAdmin) {
-            return `
-                <div class="bg-white p-6 rounded-2xl shadow-sm border-2 border-indigo-100 space-y-4">
-                    <h2 class="font-bold text-base text-indigo-900 flex items-center gap-2">
-                        <i data-lucide="shield" class="w-4 h-4 text-indigo-600"></i> Panel Zarządzania Systemem
-                    </h2>
-
-                    <div class="space-y-3">
-                        <label class="block text-xs font-bold text-slate-500">Nadaj rangę (Użytkownik musi mieć hasło)</label>
-                        <div class="flex gap-2">
-                            <input type="text" id="role-target-key" placeholder="Klucz konta..." class="flex-1 px-3 py-2 border rounded-xl text-xs">
-                            <select id="role-select-type" class="px-2.5 py-2 border rounded-xl text-xs bg-white">
-                                <option value="vip">VIP</option>
-                                ${isAdmin ? `<option value="mod">Moderator</option>` : ''}
-                                ${isRealRootAdmin ? `<option value="admin">Admin</option>` : ''}
-                            </select>
-                            <button onclick="grantRole()" class="px-4 py-2 bg-indigo-600 text-white text-xs font-bold rounded-xl">Nadaj</button>
-                        </div>
-                    </div>
-
-                    <div class="space-y-1.5 text-xs">
-                        ${state.store.admins.map(k => `<div class="flex justify-between items-center p-2 bg-rose-50 rounded-lg"><span><b>[ADMIN]</b> ${k}</span>${isRealRootAdmin ? `<button onclick="revokeRole('${k}')" class="text-rose-600 font-bold">Odbierz</button>` : ''}</div>`).join("")}
-                        ${state.store.moderators.map(k => `<div class="flex justify-between items-center p-2 bg-amber-50 rounded-lg"><span><b>[MOD]</b> ${k}</span>${isAdmin ? `<button onclick="revokeRole('${k}')" class="text-rose-600 font-bold">Odbierz</button>` : ''}</div>`).join("")}
-                        ${state.store.vips.map(k => `<div class="flex justify-between items-center p-2 bg-purple-50 rounded-lg"><span><b>[VIP]</b> ${k}</span><button onclick="revokeRole('${k}')" class="text-rose-600 font-bold">Odbierz</button></div>`).join("")}
-                    </div>
-                </div>
-            `;
-        }
-
-        function attachMainListeners() {
-            const emuSelect = document.getElementById("emulation-select");
-            if (emuSelect) {
-                emuSelect.onchange = (e) => {
-                    state.emulatedRole = e.target.value;
-                    render();
-                };
-            }
-
-            const encInput = document.getElementById("encoder-input");
-            if (encInput) {
-                encInput.onkeydown = (e) => {
-                    if (e.key === "Enter") processEncoder();
-                };
-            }
-
-            const notepad = document.getElementById("notepad-area");
-            if (notepad) {
-                notepad.oninput = (e) => {
-                    state.store.user_data[state.currentUser].notepad = e.target.value;
-                    saveStore();
-                };
-            }
-
-            const commentForm = document.getElementById("comment-form");
-            if (commentForm) {
-                commentForm.onsubmit = (e) => {
-                    e.preventDefault();
-                    const txt = document.getElementById("comment-input").value.trim();
-                    if (!txt) return;
-                    const prof = state.store.user_data[state.currentUser];
-                    const nick = prof.saved_nick || state.currentUser;
-                    const time = new Date().toLocaleString();
-                    state.store.comments.unshift({
-                        text: `${nick} | ${time}:\n${txt}`,
-                        author_key: state.currentUser
-                    });
-                    saveStore();
-                    render();
-                };
-            }
-
-            const staffChatForm = document.getElementById("staff-chat-form");
-            if (staffChatForm) {
-                staffChatForm.onsubmit = (e) => {
-                    e.preventDefault();
-                    const txt = document.getElementById("staff-msg-input").value.trim();
-                    if (!txt) return;
-                    const prof = state.store.user_data[state.currentUser];
-                    state.store.staff_chat.push({
-                        sender_nick: prof.saved_nick || state.currentUser,
-                        sender_role: (state.currentUser === "admin" || state.store.admins.includes(state.currentUser)) ? "Admin" : "Moderator",
-                        time: new Date().toLocaleTimeString(),
-                        text: txt,
-                        bar_color: prof.staff_bar_color || "#EF4444",
-                        author_key: state.currentUser
-                    });
-                    saveStore();
-                    render();
-                };
-            }
-
-            const userSupForm = document.getElementById("user-support-form");
-            if (userSupForm) {
-                userSupForm.onsubmit = (e) => {
-                    e.preventDefault();
-                    const txt = document.getElementById("user-sup-input").value.trim();
-                    if (!txt) return;
-                    const prof = state.store.user_data[state.currentUser];
-                    state.store.support_chat.push({
-                        sender_key: state.currentUser,
-                        sender_nick: prof.saved_nick || state.currentUser,
-                        sender_role: "Użytkownik",
-                        receiver_key: "ALL_STAFF",
-                        text: txt,
-                        time: new Date().toLocaleTimeString()
-                    });
-                    saveStore();
-                    render();
-                };
-            }
-
-            const staffSupForm = document.getElementById("staff-support-reply");
-            if (staffSupForm) {
-                staffSupForm.onsubmit = (e) => {
-                    e.preventDefault();
-                    const target = document.getElementById("sup-target-user").value;
-                    const txt = document.getElementById("sup-reply-text").value.trim();
-                    if (!txt || !target) return;
-                    const prof = state.store.user_data[state.currentUser];
-                    state.store.support_chat.push({
-                        sender_key: state.currentUser,
-                        sender_nick: prof.saved_nick || state.currentUser,
-                        sender_role: "Administracja",
-                        receiver_key: target,
-                        text: txt,
-                        time: new Date().toLocaleTimeString()
-                    });
-                    saveStore();
-                    render();
-                };
-            }
-
-            ["pick-theme", "pick-bg", "pick-btn"].forEach(id => {
-                const el = document.getElementById(id);
-                if (el) {
-                    el.onchange = (e) => {
-                        const field = id === "pick-theme" ? "theme_color" : (id === "pick-bg" ? "bg_color" : "clear_btn_color");
-                        state.store.user_data[state.currentUser][field] = e.target.value;
-                        saveStore();
-                        render();
-                    };
-                }
-            });
-        }
-
-        window.setProto = (p) => { state.proto = p; render(); };
-        window.setMode = (m) => { state.mode = m; state.lastOutput = ""; render(); };
-        window.switchMainTab = (t) => { state.activeTab = t; render(); };
-        window.toggleSupport = () => { state.supportOpen = !state.supportOpen; render(); };
-
-        window.processEncoder = () => {
-            const raw = document.getElementById("encoder-input").value.trim();
-            if (!raw) return;
-
-            let result = "";
-            if (state.mode === "Koduj") {
-                const cleaned = cleanTxt(raw);
-                const words = cleaned.split(" ");
-                if (state.proto === "Kod 1") {
-                    result = words.map(w => w.split("").map(l => formatV1Unicode(encV1(l))).join(" ")).join("   ");
-                } else if (state.proto === "Kod 2") {
-                    result = words.map(w => w.split("").map(l => formatV2Unicode(encV2(l))).join(" ")).join("   ");
-                } else if (state.proto === "Kod 3") {
-                    result = words.map(w => w.split("").map(l => formatV3Unicode(encV3(l))).join(" ")).join("   ");
-                }
-            } else {
-                const words = raw.split(/\s{2,}/);
-                result = words.map(w => {
-                    return w.trim().split(/\s+/).map(code => {
-                        if (state.proto === "Kod 1") return decV1(code);
-                        if (state.proto === "Kod 2") return decV2(code);
-                        if (state.proto === "Kod 3") return decV3(code);
-                        return "?";
-                    }).join("");
-                }).join(" ");
-            }
-
-            state.lastOutput = result;
-            const time = new Date().toLocaleTimeString();
-            const entry = `${time} | ${state.proto} | ${state.mode}: ${raw} -> ${result}`;
-            const hist = state.store.user_data[state.currentUser].history || [];
-            hist.unshift(entry);
-            state.store.user_data[state.currentUser].history = hist.slice(0, 50);
-            saveStore();
-            render();
-        };
-
-        window.clearHistory = () => {
-            state.store.user_data[state.currentUser].history = [];
-            saveStore();
-            render();
-        };
-
-        window.toggleLike = () => {
-            const prof = state.store.user_data[state.currentUser];
-            prof.has_liked = !prof.has_liked;
-            state.store.likes = Object.values(state.store.user_data).filter(u => u.has_liked).length;
-            saveStore();
-            render();
-        };
-
-        window.deleteComment = (idx) => {
-            state.store.comments.splice(idx, 1);
-            saveStore();
-            render();
-        };
-
-        window.saveAnnouncement = () => {
-            state.store.announcement = document.getElementById("ann-text-input").value.trim();
-            state.store.announcement_font = document.getElementById("ann-font-input").value;
-            state.store.announcement_size = parseInt(document.getElementById("ann-size-input").value, 10) || 16;
-            state.store.announcement_bg_color = document.getElementById("ann-bg-input").value;
-            saveStore();
-            showToast("Ogłoszenie zaktualizowane!", "success");
-            render();
-        };
-
-        window.updateNick = () => {
-            const val = document.getElementById("nick-input").value.trim();
-            if (val) {
-                state.store.user_data[state.currentUser].saved_nick = val;
-                saveStore();
-                showToast("Zaktualizowano podpis!", "success");
-                render();
-            }
-        };
-
-        window.updatePassword = () => {
-            const val = document.getElementById("new-pass-input").value.trim();
-            if (val) {
-                state.store.user_data[state.currentUser].password = val;
-                saveStore();
-                showToast("Hasło zostało ustawione!", "success");
-                render();
-            }
-        };
-
-        window.removePassword = () => {
-            state.store.user_data[state.currentUser].password = "";
-            saveStore();
-            showToast("Usunięto hasło z konta.", "info");
-            render();
-        };
-
-        window.deleteStaffMsg = (idx) => {
-            state.store.staff_chat.splice(idx, 1);
-            saveStore();
-            render();
-        };
-
-        window.clearStaffChat = () => {
-            state.store.staff_chat = [];
-            saveStore();
-            render();
-        };
-
-        window.grantRole = () => {
-            const target = document.getElementById("role-target-key").value.trim();
-            const role = document.getElementById("role-select-type").value;
-            const prof = state.store.user_data[target];
-            if (!prof) { showToast("Nie znaleziono takiego konta!", "error"); return; }
-            if (!prof.password) { showToast("Użytkownik musi najpierw ustawić hasło!", "error"); return; }
-            if (target === "admin") return;
-
-            revokeRole(target, false);
-            if (role === "vip") state.store.vips.push(target);
-            if (role === "mod") state.store.moderators.push(target);
-            if (role === "admin") state.store.admins.push(target);
-            saveStore();
-            showToast(`Nadano rangę ${role.toUpperCase()} dla ${target}`, "success");
-            render();
-        };
-
-        window.revokeRole = (target, notify = true) => {
-            state.store.vips = state.store.vips.filter(x => x !== target);
-            state.store.moderators = state.store.moderators.filter(x => x !== target);
-            state.store.admins = state.store.admins.filter(x => x !== target);
-            if (notify) {
-                saveStore();
-                showToast(`Odebrano rangi dla ${target}`, "info");
-                render();
-            }
-        };
-
-        window.createTestAccount = async (role) => {
-            const key = `${role}_test_${Math.floor(Date.now() / 1000)}`;
-            state.store.user_data[key] = {
-                password: "",
-                saved_nick: `${role.toUpperCase()} Test (20m)`,
-                is_temporary: true,
-                expire_at: (Date.now() / 1000) + 1200,
-                sec_code: await generateAccountSecureCode(key),
-                history: [],
-                notepad: ""
-            };
-            if (role === "vip") state.store.vips.push(key);
-            if (role === "mod") state.store.moderators.push(key);
-            if (role === "admin") state.store.admins.push(key);
-            saveStore();
-            showToast(`Utworzono konto testowe: ${key}`, "success");
-            render();
-        };
-
-        window.wipeAccount = (key) => {
-            delete state.store.user_data[key];
-            revokeRole(key, false);
-            saveStore();
-            showToast(`Konto ${key} zostało wymazane!`, "warning");
-            render();
-        };
-
-        window.onload = () => render();
-    </script>
+      }
+      return html;
+    }
+    function renderHistory() {
+      const user = currentUser();
+      const entries = user?.history || [];
+      const filtered = entries.filter(entry => historyFilter==="all" || String(entry.protocol)===historyFilter);
+      return `<div style="display:flex;align-items:flex-end;justify-content:space-between;gap:12px;margin-bottom:20px;"><div><div class="eyebrow">Twoja aktywność</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Historia kodowania</h1><p class="muted" style="font-size:12px;margin:0;">Ostatnie 50 operacji zapisanych na tym koncie.</p></div><button class="btn btn-secondary btn-small" data-action="clear-history">${icon("trash-2",14)} Wyczyść</button></div>
+      ${!user?loginPrompt("Zaloguj się, aby zapisywać historię operacji."):`
+      <div style="display:flex;gap:5px;margin-bottom:14px;"><button class="tab-button ${historyFilter==="all"?"active":""}" data-history-filter="all">Wszystkie</button><button class="tab-button ${historyFilter==="1"?"active":""}" data-history-filter="1">Kod 1</button><button class="tab-button ${historyFilter==="2"?"active":""}" data-history-filter="2">Kod 2</button><button class="tab-button ${historyFilter==="3"?"active":""}" data-history-filter="3">Kod 3</button></div>
+      <div class="card" style="padding:17px;">${filtered.length?filtered.map(entry=>`<div class="history-row"><div style="min-width:0;flex:1;"><div style="display:flex;gap:7px;align-items:center;margin-bottom:6px;"><span class="pill">Kod ${entry.protocol}</span><span class="muted" style="font-size:9px;">${new Date(entry.createdAt).toLocaleString("pl-PL")}</span></div><div class="result-text" style="font-size:12px;font-weight:700;">${escapeHtml(entry.source)}</div><div class="result-text muted" style="font:10px/1.5 ui-monospace,monospace;margin-top:5px;">${escapeHtml(entry.output)}</div></div><button class="btn btn-secondary btn-small" data-history-copy="${escapeHtml(entry.output)}">${icon("copy",13)}</button></div>`).join(""):`<div style="padding:36px 12px;text-align:center;"><div class="icon-box" style="margin:0 auto 12px;">${icon("history",18)}</div><div style="font-size:13px;font-weight:700;">Tu pojawią się Twoje operacje</div><div class="muted" style="font-size:11px;margin-top:6px;">Wykonaj kodowanie i zapisz wynik do historii.</div></div>`}</div>`}`;
+    }
+    function loginPrompt(text) { return `<div class="card" style="padding:24px;text-align:center;"><div class="icon-box" style="margin:0 auto 12px;">${icon("lock-keyhole",18)}</div><div class="muted" style="font-size:12px;margin-bottom:15px;">${escapeHtml(text)}</div><button class="btn btn-primary btn-small" data-action="login">${icon("log-in",14)} Zaloguj się</button></div>`; }
+    function renderNotepad() {
+      const user=currentUser();
+      return `<div class="eyebrow">Twoja przestrzeń</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Notatnik</h1><p class="muted" style="font-size:12px;margin:0 0 20px;">Zapisuj własne pomysły i notatki w przeglądarce.</p>${!user?loginPrompt("Zaloguj się, aby korzystać z notatnika."):`
+      <div class="card" style="padding:18px;"><label class="label" for="notepad">Prywatna notatka</label><textarea class="textarea" id="notepad" placeholder="Twoje notatki...">${escapeHtml(user.notepad||"")}</textarea><div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;"><span class="muted" id="notepad-status" style="font-size:10px;">Zapisywanie automatyczne</span><button class="btn btn-primary btn-small" data-action="save-notepad">${icon("save",13)} Zapisz</button></div></div>`}`;
+    }
+    function renderCommunity() {
+      const user=currentUser();
+      const comments=[...state.comments].sort((a,b)=>b.createdAt-a.createdAt);
+      return `<div class="eyebrow">Wspólna przestrzeń</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Społeczność KODER</h1><p class="muted" style="font-size:12px;margin:0 0 19px;">Dziel się opinią, pomysłami i dobrymi słowami.</p>
+        <div class="card" style="padding:16px;margin-bottom:15px;"><div style="display:flex;align-items:center;gap:9px;margin-bottom:13px;">${icon("heart",17)}<div style="font-size:13px;font-weight:800;">Wesprzyj projekt</div><span class="pill" style="margin-left:auto;">${state.comments.filter(x=>x.type==="like").length} polubień</span></div><p class="muted" style="font-size:11px;line-height:1.6;margin:0 0 13px;">KODER rozwija się dzięki opiniom użytkowników. Zostaw serduszko lub dodaj komentarz.</p><button class="btn btn-primary btn-small" data-action="like">${icon("heart",13)} ${user&&state.comments.some(x=>x.type==="like"&&x.userId===user.id)?"Cofnij polubienie":"Polub KODER"}</button></div>
+        <div class="card" style="padding:16px;margin-bottom:15px;"><div style="font-size:13px;font-weight:800;margin-bottom:10px;">Dodaj komentarz</div>${user?`<textarea class="textarea" id="comment-input" style="min-height:78px;" maxlength="500" placeholder="Napisz coś miłego lub podziel się pomysłem..."></textarea><div style="display:flex;justify-content:flex-end;margin-top:9px;"><button class="btn btn-primary btn-small" data-action="comment">${icon("send",13)} Opublikuj</button></div>`:`<div class="muted" style="font-size:11px;margin-bottom:10px;">Zaloguj się, aby dodać komentarz.</div><button class="btn btn-secondary btn-small" data-action="login">Zaloguj się</button>`}</div>
+        <div class="card" style="padding:16px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><div style="font-size:13px;font-weight:800;">Głos społeczności</div><span class="pill">${comments.filter(x=>x.type==="comment").length} komentarzy</span></div><div class="scroll-list" style="display:grid;gap:9px;">${comments.filter(x=>x.type==="comment").length?comments.filter(x=>x.type==="comment").map(comment=>`<div class="comment"><div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:7px;"><span style="font-size:11px;font-weight:700;">${escapeHtml(comment.userName)}</span><span class="muted" style="font-size:9px;">${new Date(comment.createdAt).toLocaleString("pl-PL")}</span></div><div style="font-size:11px;line-height:1.6;">${escapeHtml(comment.text)}</div>${isStaff()?`<button class="btn btn-danger btn-small" style="margin-top:8px;" data-delete-comment="${comment.id}">${icon("trash-2",12)} Usuń</button>`:""}</div>`).join(""):`<div class="muted" style="padding:24px;text-align:center;font-size:11px;">Brak komentarzy — możesz być pierwszą osobą!</div>`}</div></div>`;
+    }
+    function renderSupport() {
+      const user=currentUser();
+      const messages=user?state.supportMessages.filter(item=>item.userId===user.id || (isStaff()&&item.threadId===supportThreadId)).sort((a,b)=>a.createdAt-b.createdAt):[];
+      return `<div class="eyebrow">Jesteśmy tutaj dla Ciebie</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Centrum pomocy</h1><p class="muted" style="font-size:12px;margin:0 0 19px;">Zgłoś problem, zadaj pytanie lub podziel się sugestią.</p>${!user?loginPrompt("Zaloguj się, aby napisać do zespołu KODER."):`
+        <div class="card" style="padding:16px;margin-bottom:14px;"><div style="display:flex;gap:9px;align-items:center;">${icon("life-buoy",17)}<div style="font-size:13px;font-weight:800;">Nowa wiadomość do zespołu</div></div><p class="muted" style="font-size:11px;line-height:1.6;">Twoja wiadomość będzie widoczna dla moderatorów i administratorów.</p><textarea class="textarea" id="support-input" style="min-height:90px;" placeholder="Opisz, w czym możemy pomóc..."></textarea><button class="btn btn-primary btn-small" data-action="send-support" style="margin-top:10px;">${icon("send",13)} Wyślij zgłoszenie</button></div>
+        <div class="card" style="padding:16px;"><div style="font-size:13px;font-weight:800;margin-bottom:12px;">Twoje zgłoszenia</div><div class="scroll-list" style="display:grid;gap:8px;">${messages.length?messages.map(message=>`<div class="comment"><div style="display:flex;justify-content:space-between;gap:8px;"><span style="font-size:10px;font-weight:700;">${escapeHtml(message.fromName)} ${message.fromRole==="support"?"· Zespół KODER":""}</span><span class="muted" style="font-size:9px;">${new Date(message.createdAt).toLocaleString("pl-PL")}</span></div><div style="font-size:11px;line-height:1.6;margin-top:6px;">${escapeHtml(message.text)}</div>${isStaff()&&message.fromRole!=="support"?`<button class="btn btn-secondary btn-small" style="margin-top:8px;" data-reply-support="${escapeHtml(message.threadId)}">Odpowiedz</button>`:""}</div>`).join(""):`<div class="muted" style="padding:20px;text-align:center;font-size:11px;">Nie masz jeszcze żadnych zgłoszeń.</div>`}</div></div>`}`;
+    }
+    let supportThreadId = null;
+    function renderSettings() {
+      const user=currentUser();
+      return `<div class="eyebrow">Personalizacja</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Ustawienia</h1><p class="muted" style="font-size:12px;margin:0 0 20px;">Dostosuj wygląd KODER do siebie.</p>
+        <div class="card" style="padding:17px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:12px;">Wygląd aplikacji</div><label class="label" for="background-select">Motyw tła</label><select class="select" id="background-select"><option value="midnight" ${state.preferences.background==="midnight"?"selected":""}>Nocny (domyślny)</option><option value="violet" ${state.preferences.background==="violet"?"selected":""}>Fioletowy</option><option value="forest" ${state.preferences.background==="forest"?"selected":""}>Leśny</option><option value="light" ${state.preferences.background==="light"?"selected":""}>Jasny</option></select><label class="label" for="button-color" style="margin-top:15px;">Kolor przycisków</label><div style="display:flex;align-items:center;gap:10px;"><input id="button-color" type="color" value="${escapeHtml(state.preferences.button||"#72dfbf")}" style="width:48px;height:38px;border:1px solid var(--line);border-radius:9px;background:transparent;padding:3px;"><span class="muted" style="font-size:11px;">Własny kolor akcentu</span></div></div>
+        ${user?`<div class="card" style="padding:17px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:12px;">Profil użytkownika</div><label class="label" for="profile-name">Nazwa</label><input id="profile-name" class="input" value="${escapeHtml(user.name)}" maxlength="32"><button class="btn btn-primary btn-small" data-action="save-profile" style="margin-top:10px;">${icon("save",13)} Zapisz profil</button><hr style="border:0;border-top:1px solid var(--line);margin:18px 0;"><label class="label" for="new-security">Zmień kod bezpieczeństwa</label><input id="new-security" class="input" inputmode="numeric" maxlength="8" placeholder="Nowy kod (min. 4 znaki)"><button class="btn btn-secondary btn-small" data-action="change-security" style="margin-top:10px;">Zaktualizuj kod</button></div><div class="card" style="padding:17px;"><div style="font-size:13px;font-weight:800;">Konto</div><p class="muted" style="font-size:11px;line-height:1.6;">Dane aplikacji przechowywane są lokalnie w tej przeglądarce. Nie są synchronizowane z serwerem.</p><button class="btn btn-danger btn-small" data-action="logout">${icon("log-out",13)} Wyloguj się</button></div>`:`<div class="card" style="padding:17px;"><div style="font-size:13px;font-weight:800;">Konto KODER</div><p class="muted" style="font-size:11px;">Zaloguj się, aby zapisać ustawienia i używać dodatkowych funkcji.</p><button class="btn btn-primary btn-small" data-action="login">Zaloguj się</button></div>`}
+      ${isStaff()?`<div class="card" style="padding:17px;margin-top:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:10px;">Panel bezpieczeństwa</div><button class="btn btn-secondary btn-small" data-action="security-panel">${icon("shield-alert",13)} Otwórz panel kodu bezpieczeństwa</button></div>`:""}`;
+    }
+    function renderStaff() {
+      const messages=[...state.staffMessages].sort((a,b)=>a.createdAt-b.createdAt);
+      return `<div class="eyebrow">Tylko dla zespołu</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Czat zespołu</h1><p class="muted" style="font-size:12px;margin:0 0 19px;">Wiadomości dostępne dla moderatorów i administratorów.</p><div class="card" style="padding:16px;"><div class="scroll-list" id="staff-message-list" style="height:340px;display:flex;flex-direction:column;gap:9px;padding-right:4px;">${messages.length?messages.map(message=>`<div class="comment"><div style="display:flex;justify-content:space-between;gap:8px;"><span style="font-size:10px;font-weight:700;">${escapeHtml(message.userName)} <span class="muted">${escapeHtml(message.role)}</span></span><span class="muted" style="font-size:9px;">${new Date(message.createdAt).toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit"})}</span></div><div style="font-size:11px;line-height:1.6;margin-top:6px;">${escapeHtml(message.text)}</div></div>`).join(""):`<div class="muted" style="margin:auto;font-size:11px;">Rozpocznij rozmowę z zespołem.</div>`}</div><div style="display:flex;gap:8px;margin-top:12px;"><input id="staff-input" class="input" placeholder="Wiadomość do zespołu..."><button class="btn btn-primary btn-small" data-action="send-staff">${icon("send",14)}</button></div></div>`;
+    }
+    function renderVip() {
+      if(effectiveRole()!=="VIP"&&!isAdmin()) return loginPrompt("Pracownia VIP jest dostępna dla użytkowników VIP.");
+      const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
+      return `<div class="eyebrow">Przestrzeń premium</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Pracownia VIP</h1><p class="muted" style="font-size:12px;margin:0 0 18px;">Pełna mapa alfabetu dla wybranego protokołu, w tym litery techniczne.</p><div class="card" style="padding:17px;"><label class="label" for="vip-protocol">Protokół mapy</label><select class="select" id="vip-protocol">${[1,2,3].map(protocol=>`<option value="${protocol}" ${protocol===selectedProtocol?"selected":""}>Kod ${protocol}</option>`).join("")}</select><div id="vip-map" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:7px;margin-top:14px;">${alphabet.map(letter=>`<div class="stat-card" style="padding:10px;"><div style="font-size:12px;font-weight:800;">${letter}</div><div class="muted" style="font:10px/1.5 ui-monospace,monospace;margin-top:5px;">${escapeHtml(encodeLetter(letter,selectedProtocol))}</div></div>`).join("")}</div></div>`;
+    }
+    function renderAdmin() {
+      const users=state.users;
+      const roleOptions=["użytkownik","VIP","moderator","admin","admin2"];
+      const userRows=users.map(user=>`<div class="history-row"><div style="min-width:0;flex:1;"><div style="font-size:12px;font-weight:700;">${escapeHtml(user.name)} <span class="pill">${escapeHtml(user.role)}</span></div><div class="muted" style="font-size:9px;margin-top:4px;">${escapeHtml(user.email)} · ${user.testExpiresAt?"konto testowe":"konto stałe"}</div></div><select class="select" data-user-role="${user.id}" style="width:auto;padding:7px;font-size:10px;">${roleOptions.map(role=>`<option value="${role}" ${role===user.role?"selected":""}>${role}</option>`).join("")}</select></div>`).join("");
+      return `<div class="eyebrow">Kontrola i moderacja</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Panel administracyjny</h1><p class="muted" style="font-size:12px;margin:0 0 18px;">Zarządzaj kontami, komunikatem i trybami testowymi.</p>
+        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;margin-bottom:15px;"><div class="stat-card"><div class="muted" style="font-size:10px;">Użytkownicy</div><div style="font-size:20px;font-weight:800;margin-top:5px;">${users.length}</div></div><div class="stat-card"><div class="muted" style="font-size:10px;">Komentarze</div><div style="font-size:20px;font-weight:800;margin-top:5px;">${state.comments.filter(x=>x.type==="comment").length}</div></div><div class="stat-card"><div class="muted" style="font-size:10px;">Zgłoszenia</div><div style="font-size:20px;font-weight:800;margin-top:5px;">${state.supportMessages.length}</div></div></div>
+        <div class="card" style="padding:16px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:10px;">Komunikat dla wszystkich</div><textarea class="textarea" id="announcement-input" style="min-height:75px;" placeholder="Wiadomość widoczna u góry aplikacji...">${escapeHtml(state.announcement||"")}</textarea><button class="btn btn-primary btn-small" data-action="save-announcement" style="margin-top:9px;">${icon("megaphone",13)} Zapisz komunikat</button></div>
+        <div class="card" style="padding:16px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:5px;">Konta testowe</div><p class="muted" style="font-size:10px;line-height:1.5;">Tymczasowe konto wygaśnie po 20 minutach. Administrator może testować widoki użytkownika, VIP-a i moderatora.</p><div style="display:flex;flex-wrap:wrap;gap:7px;">${["użytkownik","VIP","moderator","admin2"].map(role=>`<button class="btn btn-secondary btn-small" data-create-test="${role}">+ ${role}</button>`).join("")}</div></div>
+        <div class="card" style="padding:16px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:10px;">Emulacja widoku</div><div style="display:flex;flex-wrap:wrap;gap:7px;">${["użytkownik","VIP","moderator","admin2"].map(role=>`<button class="btn btn-secondary btn-small" data-emulate="${role}">Podgląd: ${role}</button>`).join("")}<button class="btn btn-secondary btn-small" data-action="stop-emulation">Wyłącz</button></div></div>
+        <div class="card" style="padding:16px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:10px;">Zarządzanie rolami</div><div class="scroll-list">${userRows||`<div class="muted" style="font-size:11px;padding:14px;">Brak zarejestrowanych użytkowników.</div>`}</div></div>
+        <div class="card" style="padding:16px;"><div style="font-size:13px;font-weight:800;margin-bottom:10px;">Awaryjne narzędzia</div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-secondary btn-small" data-action="security-panel">${icon("key-round",13)} Kody bezpieczeństwa</button><button class="btn btn-secondary btn-small" data-action="support-inbox">${icon("inbox",13)} Skrzynka wsparcia</button><button class="btn btn-danger btn-small" data-action="reset-app">${icon("rotate-ccw",13)} Reset danych lokalnych</button></div></div>`;
+    }
+    function renderIcons() { if (window.lucide) window.lucide.createIcons({attrs:{"stroke-width":1.8}}); }
+    function bindGlobalEvents() {
+      document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{ activeTab=button.dataset.tab; render(); }));
+      document.querySelectorAll("[data-protocol]").forEach(button=>button.addEventListener("click",()=>{selectedProtocol=Number(button.dataset.protocol);document.querySelectorAll("[data-protocol]").forEach(item=>item.classList.toggle("active",item===button));}));
+      document.querySelectorAll("[data-mode]").forEach(button=>button.addEventListener("click",()=>{selectedMode=button.dataset.mode;document.querySelectorAll("[data-mode]").forEach(item=>item.classList.toggle("active",item===button));const processButton=document.getElementById("process-button");processButton.innerHTML=`${icon(selectedMode==="encode"?"sparkles":"key-round",15)} ${selectedMode==="encode"?"Koduj tekst":"Dekoduj tekst"}`;renderIcons();}));
+      const input=document.getElementById("message-input");
+      if(input) input.addEventListener("input",()=>{const count=document.getElementById("char-count");if(count)count.textContent=`${input.value.length} znaków`;});
+      const notepad=document.getElementById("notepad");
+      if(notepad) notepad.addEventListener("input",()=>{const user=currentUser();if(!user)return;user.notepad=notepad.value;saveState();const status=document.getElementById("notepad-status");if(status)status.textContent="Zapisano automatycznie";});
+      document.querySelectorAll("[data-action]").forEach(button=>button.addEventListener("click",()=>handleAction(button.dataset.action,button)));
+      document.querySelectorAll("[data-history-filter]").forEach(button=>button.addEventListener("click",()=>{historyFilter=button.dataset.historyFilter;render();}));
+      document.querySelectorAll("[data-history-copy]").forEach(button=>button.addEventListener("click",()=>copyText(button.dataset.historyCopy)));
+      document.querySelectorAll("[data-element]").forEach(button=>button.addEventListener("click",()=>{const element=ELEMENTS.find(item=>item.number===Number(button.dataset.element));if(element)notify(`${element.name} (${element.symbol}) · liczba atomowa ${element.number} · grupa ${element.group}, okres ${element.period}`);}));
+      document.querySelectorAll("[data-delete-comment]").forEach(button=>button.addEventListener("click",()=>{state.comments=state.comments.filter(item=>item.id!==button.dataset.deleteComment);saveState();render();}));
+      document.querySelectorAll("[data-user-role]").forEach(select=>select.addEventListener("change",()=>{const target=state.users.find(item=>item.id===select.dataset.userRole);if(!target)return;target.role=select.value;saveState();notify(`Zmieniono rolę: ${target.name}`);render();}));
+      document.querySelectorAll("[data-create-test]").forEach(button=>button.addEventListener("click",()=>createTestAccount(button.dataset.createTest)));
+      document.querySelectorAll("[data-emulate]").forEach(button=>button.addEventListener("click",()=>{state.roleEmulation=button.dataset.emulate;saveState();render();notify(`Włączono podgląd roli: ${state.roleEmulation}`);}));
+      document.querySelectorAll("[data-reply-support]").forEach(button=>button.addEventListener("click",()=>{supportThreadId=button.dataset.replySupport;openModal(supportReplyModal(supportThreadId));}));
+      const bg=document.getElementById("background-select");
+      if(bg) bg.addEventListener("change",()=>{state.preferences.background=bg.value;saveState();applyPreferences();});
+      const color=document.getElementById("button-color");
+      if(color) color.addEventListener("input",()=>{state.preferences.button=color.value;saveState();applyPreferences();});
+      const vipProtocol=document.getElementById("vip-protocol");
+      if(vipProtocol) vipProtocol.addEventListener("change",()=>{selectedProtocol=Number(vipProtocol.value);render();});
+    }
+    function handleAction(action, button) {
+      const user=currentUser();
+      if(action==="process") {
+        const input=document.getElementById("message-input");
+        if(!input.value.trim()){notify("Wpisz tekst, aby rozpocząć.", "error");input.focus();return;}
+        const result=selectedMode==="encode"?encodeText(input.value,selectedProtocol):decodeCode(input.value,selectedProtocol);
+        showResult(result,`Kod ${selectedProtocol} · ${selectedMode==="encode"?"zakodowana":"odszyfrowana"} wiadomość`);
+        return;
+      }
+      if(action==="clear-input") {document.getElementById("message-input").value="";document.getElementById("char-count").textContent="0 znaków";document.getElementById("result-card").style.display="none";return;}
+      if(action==="copy-result") {copyText(document.getElementById("result-output").textContent);return;}
+      if(action==="decode-result") {const result=decodeCode(document.getElementById("result-output").textContent,selectedProtocol);showResult(result,`Kod ${selectedProtocol} · odszyfrowana wiadomość`);return;}
+      if(action==="save-result") {saveHistory();return;}
+      if(action==="login") {openAuth("login");return;}
+      if(action==="register") {openAuth("register");return;}
+      if(action==="logout") {sessionStorage.removeItem(SESSION_KEY);state.roleEmulation=null;saveState();notify("Wylogowano z KODER.");render();return;}
+      if(action==="account") {activeTab="ustawienia";render();return;}
+      if(action==="stop-emulation") {state.roleEmulation=null;saveState();render();notify("Wyłączono tryb podglądu.");return;}
+      if(action==="clear-history") {if(!user)return notify("Zaloguj się, aby zarządzać historią.");user.history=[];saveState();render();notify("Historia została wyczyszczona.");return;}
+      if(action==="save-notepad") {if(!user)return;user.notepad=document.getElementById("notepad").value;saveState();document.getElementById("notepad-status").textContent=`Zapisano o ${new Date().toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit"})}`;notify("Notatka została zapisana.");return;}
+      if(action==="like") {if(!user)return openAuth("login");const existing=state.comments.findIndex(item=>item.type==="like"&&item.userId===user.id);if(existing>=0)state.comments.splice(existing,1);else state.comments.push({id:id(),type:"like",userId:user.id,userName:user.name,createdAt:Date.now()});saveState();render();return;}
+      if(action==="comment") {if(!user)return openAuth("login");const text=document.getElementById("comment-input").value.trim();if(!text)return notify("Wpisz treść komentarza.","error");state.comments.push({id:id(),type:"comment",userId:user.id,userName:user.name,text,createdAt:Date.now()});saveState();render();notify("Komentarz został opublikowany.");return;}
+      if(action==="send-support") {if(!user)return openAuth("login");const text=document.getElementById("support-input").value.trim();if(!text)return notify("Wpisz treść zgłoszenia.","error");const threadId=id();state.supportMessages.push({id:id(),threadId,userId:user.id,userName:user.name,fromName:user.name,fromRole:"user",text,createdAt:Date.now()});saveState();render();notify("Wiadomość wysłana do zespołu.");return;}
+      if(action==="send-staff") {if(!isStaff())return notify("Ta funkcja jest dostępna tylko dla zespołu.","error");const input=document.getElementById("staff-input");const text=input.value.trim();if(!text)return;state.staffMessages.push({id:id(),userName:user?.name||"Zespół",role:effectiveRole(),text,createdAt:Date.now()});saveState();render();return;}
+      if(action==="save-profile") {if(!user)return;const name=document.getElementById("profile-name").value.trim();if(name.length<2)return notify("Nazwa musi mieć co najmniej 2 znaki.","error");user.name=name.slice(0,32);saveState();render();notify("Profil został zaktualizowany.");return;}
+      if(action==="change-security") {if(!user)return;const code=document.getElementById("new-security").value.trim();if(code.length<4)return notify("Kod bezpieczeństwa musi mieć co najmniej 4 znaki.","error");user.securityCode=code;saveState();notify("Kod bezpieczeństwa został zmieniony.");return;}
+      if(action==="save-announcement") {if(!isAdmin())return;state.announcement=document.getElementById("announcement-input").value.trim();saveState();render();notify("Komunikat został zaktualizowany.");return;}
+      if(action==="security-panel") {if(!isAdmin())return;openModal(securityModal());return;}
+      if(action==="support-inbox") {if(!isStaff())return;const inbox=state.supportMessages.filter(item=>item.fromRole==="user");openModal(`<div class="eyebrow">Panel zespołu</div><h2 style="font-size:20px;margin:7px 0 15px;">Skrzynka zgłoszeń</h2><div class="scroll-list" style="display:grid;gap:8px;">${inbox.length?inbox.map(item=>`<div class="comment"><div style="font-size:11px;font-weight:700;">${escapeHtml(item.userName)} · ${new Date(item.createdAt).toLocaleString("pl-PL")}</div><div style="font-size:11px;line-height:1.5;margin:6px 0;">${escapeHtml(item.text)}</div><button class="btn btn-secondary btn-small" data-reply-support="${escapeHtml(item.threadId)}">Odpowiedz</button></div>`).join(""):`<div class="muted" style="font-size:11px;">Brak nowych zgłoszeń.</div>`}</div><button class="btn btn-secondary btn-small" data-close-modal style="margin-top:14px;">Zamknij</button>`,true);return;}
+      if(action==="reset-app") {if(!isAdmin())return;if(confirm("Czy na pewno usunąć wszystkie dane lokalne KODER? Tej operacji nie można cofnąć.")){localStorage.removeItem(STORAGE_KEY);sessionStorage.removeItem(SESSION_KEY);location.reload();}return;}
+    }
+    function showResult(result,caption) {
+      const card=document.getElementById("result-card");
+      card.style.display="block";document.getElementById("result-output").textContent=result;document.getElementById("result-caption").textContent=caption;
+      card.scrollIntoView({behavior:"smooth",block:"nearest"});
+    }
+    function saveHistory() {
+      const user=currentUser();if(!user)return openAuth("login");
+      const output=document.getElementById("result-output").textContent;
+      const source=document.getElementById("message-input").value.trim();
+      if(!output)return notify("Najpierw zakoduj wiadomość.","error");
+      user.history=user.history||[];user.history.unshift({id:id(),protocol:selectedProtocol,mode:selectedMode,source,output,createdAt:Date.now()});user.history=user.history.slice(0,50);saveState();notify("Wynik zapisano w historii.");
+    }
+    async function copyText(text) {
+      try {
+        if(navigator.clipboard && window.isSecureContext) await navigator.clipboard.writeText(text);
+        else {const temp=document.createElement("textarea");temp.value=text;temp.style.position="fixed";temp.style.opacity="0";document.body.appendChild(temp);temp.select();const copied=document.execCommand("copy");temp.remove();if(!copied)throw new Error("Kopiowanie niedostępne");}
+        notify("Skopiowano do schowka.");
+      } catch(error) { console.error("Nie udało się skopiować tekstu:",error);notify("Nie udało się skopiować. Zaznacz tekst i skopiuj ręcznie.","error"); }
+    }
+    function openModal(content,wide=false) {
+      const root=document.getElementById("overlay-root");
+      root.innerHTML=`<div class="overlay" data-close-overlay><div class="modal-card ${wide?"modal-wide":""}" role="dialog" aria-modal="true">${content}</div></div>`;
+      root.querySelector(".overlay").addEventListener("click",event=>{if(event.target.matches("[data-close-overlay]"))closeModal();});
+      root.querySelectorAll("[data-close-modal]").forEach(button=>button.addEventListener("click",closeModal));
+      root.querySelectorAll("[data-reply-support]").forEach(button=>button.addEventListener("click",()=>{supportThreadId=button.dataset.replySupport;openModal(supportReplyModal(supportThreadId));}));
+      renderIcons();
+    }
+    function closeModal() {document.getElementById("overlay-root").innerHTML="";}
+    function openAuth(mode) {
+      if(mode==="reset") {
+        openModal(`<div style="display:flex;justify-content:space-between;align-items:center;"><div><div class="eyebrow">Odzyskiwanie dostępu</div><h2 style="font-size:20px;margin:5px 0 0;">Zresetuj hasło</h2></div><button class="btn btn-secondary btn-small" data-close-modal>${icon("x",14)}</button></div><p class="muted" style="font-size:11px;line-height:1.6;">Podaj e-mail i osobisty kod bezpieczeństwa ustawiony podczas rejestracji.</p><label class="label" for="emergency-email">Adres e-mail</label><input id="emergency-email" class="input" type="email" placeholder="ty@przyklad.pl"><label class="label" for="emergency-code" style="margin-top:11px;">Kod bezpieczeństwa</label><input id="emergency-code" class="input" placeholder="Twój osobisty kod"><div style="display:flex;gap:8px;margin-top:13px;"><button class="btn btn-primary btn-small" data-action="emergency-unlock">${icon("key-round",13)} Zweryfikuj i odzyskaj</button><button class="btn btn-secondary btn-small" data-action="back-to-login">Powrót</button></div><div class="muted" style="font-size:9px;line-height:1.55;margin-top:13px;">Odzyskiwanie działa lokalnie i wymaga kodu bezpieczeństwa.</div>`);
+        document.querySelector("[data-action='back-to-login']").addEventListener("click",()=>openAuth("login"));
+        return;
+      }
+      const register=mode==="register";
+      openModal(`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:17px;"><div style="display:flex;align-items:center;gap:10px;"><div class="brand-mark" style="width:36px;height:36px;border-radius:12px;">K.</div><div><div class="eyebrow">${register?"Dołącz do społeczności":"Witaj ponownie"}</div><h2 style="font-size:20px;margin:3px 0 0;">${register?"Utwórz konto":"Zaloguj się"}</h2></div></div><button class="btn btn-secondary btn-small" data-close-modal>${icon("x",14)}</button></div>
+        <p class="muted" style="font-size:11px;line-height:1.6;margin:0 0 16px;">${register?"Załóż lokalne konto KODER, aby zapisywać historię i korzystać z funkcji społeczności.":"Zaloguj się do konta zapisanego w tej przeglądarce."}</p>
+        <form id="auth-form" style="display:grid;gap:12px;">
+          ${register?`<div><label class="label" for="auth-name">Nazwa użytkownika</label><input id="auth-name" class="input" maxlength="32" required minlength="2" placeholder="np. Chemiczka"></div>`:""}
+          <div><label class="label" for="auth-email">Adres e-mail</label><input id="auth-email" class="input" type="email" required autocomplete="email" placeholder="ty@przyklad.pl"></div>
+          <div><label class="label" for="auth-password">Hasło</label><input id="auth-password" class="input" type="password" required minlength="${register?8:1}" autocomplete="${register?"new-password":"current-password"}" placeholder="${register?"Minimum 8 znaków":"Twoje hasło"}"></div>
+          ${register?`<div><label class="label" for="auth-security">Osobisty kod bezpieczeństwa</label><input id="auth-security" class="input" required minlength="4" maxlength="24" placeholder="Min. 4 znaki"><div class="muted" style="font-size:9px;margin-top:5px;">Użyj go do odzyskiwania dostępu. Zachowaj go w bezpiecznym miejscu.</div></div>`:`<button type="button" class="btn btn-secondary btn-small" data-action="forgot-password" style="justify-self:start;">Nie pamiętasz hasła?</button>`}
+          <button class="btn btn-primary" type="submit" style="width:100%;margin-top:3px;">${register?"Utwórz konto":"Zaloguj się"} ${icon(register?"user-plus":"arrow-right",15)}</button>
+        </form>
+        <div style="text-align:center;margin-top:16px;" class="muted"><span style="font-size:10px;">${register?"Masz już konto?":"Nie masz jeszcze konta?"}</span> <button class="tab-button" id="auth-switch">${register?"Zaloguj się":"Zarejestruj się"}</button></div>
+        <div style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px;color:var(--muted);font-size:9px;line-height:1.55;">To konto działa lokalnie w tej przeglądarce. KODER nie wysyła hasła ani danych na serwer.</div>`);
+      document.getElementById("auth-switch").addEventListener("click",()=>openAuth(register?"login":"register"));
+      document.getElementById("auth-form").addEventListener("submit",event=>{event.preventDefault();if(register)registerUser();else loginUser();});
+      const forgot=document.querySelector('[data-action="forgot-password"]');
+      if(forgot)forgot.addEventListener("click",()=>openAuth("reset"));
+    }
+    function registerUser() {
+      const name=document.getElementById("auth-name").value.trim();
+      const email=document.getElementById("auth-email").value.trim().toLowerCase();
+      const password=document.getElementById("auth-password").value;
+      const securityCode=document.getElementById("auth-security").value.trim();
+      if(state.users.some(user=>user.email===email)){notify("Konto z tym adresem już istnieje.","error");return;}
+      if(name.length<2||password.length<8||securityCode.length<4){notify("Sprawdź wymagane pola formularza.","error");return;}
+      const user={id:id(),name,email,password,securityCode,role:state.users.length===0?"admin":"użytkownik",history:[],notepad:"",createdAt:Date.now()};
+      state.users.push(user);sessionStorage.setItem(SESSION_KEY,user.id);state.loginEvents.push({userId:user.id,type:"register",createdAt:Date.now()});saveState();closeModal();render();notify(state.users.length===1?"Konto utworzone. Otrzymujesz rolę administratora.":"Konto utworzone. Witaj w KODER!");
+    }
+    function loginUser() {
+      const email=document.getElementById("auth-email").value.trim().toLowerCase();
+      const password=document.getElementById("auth-password").value;
+      const user=state.users.find(item=>item.email===email&&item.password===password);
+      if(!user){notify("Nieprawidłowy e-mail lub hasło.","error");return;}
+      if(user.testExpiresAt&&user.testExpiresAt<Date.now()){state.users=state.users.filter(item=>item.id!==user.id);saveState();notify("To konto testowe wygasło.","error");return;}
+      sessionStorage.setItem(SESSION_KEY,user.id);state.roleEmulation=null;state.loginEvents.push({userId:user.id,type:"login",createdAt:Date.now()});state.loginEvents=state.loginEvents.slice(-100);saveState();closeModal();render();notify(`Witaj ponownie, ${user.name}!`);
+    }
+    function createTestAccount(role) {
+      if(!isAdmin())return;
+      const testUser={id:id(),name:`Test ${role}`,email:`test-${role}-${Date.now()}@koder.local`,password:"koder-test",securityCode:"test2026",role,history:[],notepad:"",createdAt:Date.now(),testExpiresAt:Date.now()+TEST_ACCOUNT_TTL};
+      state.users.push(testUser);saveState();notify(`Utworzono konto ${role}, ważne przez 20 minut.`);render();
+    }
+    function securityModal() {
+      const users=state.users;
+      return `<div style="display:flex;justify-content:space-between;align-items:center;"><div><div class="eyebrow">Awaryjny dostęp</div><h2 style="font-size:20px;margin:5px 0 0;">Kody bezpieczeństwa</h2></div><button class="btn btn-secondary btn-small" data-close-modal>${icon("x",14)}</button></div><p class="muted" style="font-size:10px;line-height:1.6;">Narzędzia dostępne dla administratorów bieżącej aplikacji lokalnej.</p><div class="scroll-list" style="display:grid;gap:8px;">${users.length?users.map(user=>`<div class="comment"><div style="font-size:11px;font-weight:700;">${escapeHtml(user.name)} · ${escapeHtml(user.role)}</div><div class="muted" style="font-size:10px;margin-top:5px;">Kod: <b>${escapeHtml(user.securityCode||"nie ustawiono")}</b></div></div>`).join(""):`<div class="muted" style="font-size:11px;">Brak użytkowników.</div>`}</div><hr style="border:0;border-top:1px solid var(--line);margin:16px 0;"><div style="font-size:12px;font-weight:800;margin-bottom:8px;">Odzyskaj konto</div><label class="label" for="emergency-email">E-mail</label><input id="emergency-email" class="input" type="email" placeholder="adres e-mail"><label class="label" for="emergency-code" style="margin-top:10px;">Kod bezpieczeństwa</label><input id="emergency-code" class="input" placeholder="Twój osobisty kod"><button class="btn btn-primary btn-small" data-action="emergency-unlock" style="margin-top:10px;">Otwórz formularz odzyskiwania</button>`;
+    }
+    function supportReplyModal(threadId) {
+      return `<div style="display:flex;justify-content:space-between;align-items:center;"><div><div class="eyebrow">Centrum pomocy</div><h2 style="font-size:20px;margin:5px 0 0;">Odpowiedz użytkownikowi</h2></div><button class="btn btn-secondary btn-small" data-close-modal>${icon("x",14)}</button></div><textarea class="textarea" id="support-reply-input" style="margin-top:15px;" placeholder="Napisz odpowiedź..."></textarea><button class="btn btn-primary btn-small" data-action="submit-support-reply" data-thread="${escapeHtml(threadId)}" style="margin-top:10px;">${icon("send",13)} Wyślij odpowiedź</button>`;
+    }
+    document.addEventListener("click",event=>{
+      const button=event.target.closest("[data-action='forgot-password']");
+      if(button) { event.preventDefault(); }
+      const reply=event.target.closest("[data-action='submit-support-reply']");
+      if(reply) {
+        if(!isStaff())return;
+        const text=document.getElementById("support-reply-input").value.trim();
+        if(!text)return notify("Wpisz treść odpowiedzi.","error");
+        const threadId=reply.dataset.thread;
+        const owner=state.supportMessages.find(item=>item.threadId===threadId);
+        if(!owner)return notify("Nie znaleziono tego zgłoszenia.","error");
+        state.supportMessages.push({id:id(),threadId,userId:owner.userId,userName:owner.userName,fromName:currentUser()?.name||"Zespół KODER",fromRole:"support",text,createdAt:Date.now()});
+        saveState();closeModal();notify("Odpowiedź została wysłana.");
+      }
+      const unlock=event.target.closest("[data-action='emergency-unlock']");
+      if(unlock) {
+        const email=document.getElementById("emergency-email").value.trim().toLowerCase();
+        const code=document.getElementById("emergency-code").value.trim();
+        const user=state.users.find(item=>item.email===email&&item.securityCode===code);
+        if(!user)return notify("Nie znaleziono konta lub kod jest nieprawidłowy.","error");
+        openModal(`<div class="eyebrow">Odzyskiwanie konta</div><h2 style="font-size:20px;margin:6px 0 12px;">Ustaw nowe hasło</h2><label class="label" for="reset-new-password">Nowe hasło (min. 8 znaków)</label><input class="input" type="password" id="reset-new-password" minlength="8"><button class="btn btn-primary btn-small" data-action="complete-reset" data-user="${user.id}" style="margin-top:12px;">Zapisz nowe hasło</button>`);
+      }
+      const complete=event.target.closest("[data-action='complete-reset']");
+      if(complete) {
+        const password=document.getElementById("reset-new-password").value;
+        if(password.length<8)return notify("Hasło musi mieć co najmniej 8 znaków.","error");
+        const user=state.users.find(item=>item.id===complete.dataset.user);
+        if(!user)return notify("Nie znaleziono konta.","error");
+        user.password=password;saveState();closeModal();notify("Hasło zostało zaktualizowane.");
+      }
+    });
+    document.addEventListener("keydown",event=>{if(event.key==="Escape")closeModal();});
+    function renderAuthIntro() {
+      if(!state.users.length&&!sessionStorage.getItem(SESSION_KEY)) {
+        openModal(`<div style="text-align:center;padding:8px 2px 2px;"><div class="brand-mark" style="margin:0 auto 15px;width:54px;height:54px;border-radius:18px;font-size:20px;">K.</div><div class="eyebrow">Układ okresowy. Nowy język.</div><h2 style="font-size:25px;letter-spacing:-.04em;margin:8px 0;">Witaj w KODER</h2><p class="muted" style="font-size:11px;line-height:1.7;margin:0 auto 18px;max-width:380px;">Zakoduj wiadomości przy użyciu pierwiastków, poznaj trzy protokoły i dołącz do społeczności.</p><div style="display:grid;gap:9px;"><button class="btn btn-primary" data-action="register" style="width:100%;">${icon("user-plus",15)} Utwórz konto</button><button class="btn btn-secondary" data-action="login" style="width:100%;">${icon("log-in",15)} Mam już konto</button><button class="tab-button" data-close-modal>Przeglądaj jako gość</button></div><div class="muted" style="font-size:9px;line-height:1.55;margin-top:13px;">KONTO I USTAWIENIA SĄ ZAPISYWANE LOKALNIE W TEJ PRZEGLĄDARCE.</div></div>`);
+        document.querySelectorAll("[data-action='register']").forEach(button=>button.addEventListener("click",()=>openAuth("register")));
+        document.querySelectorAll("[data-action='login']").forEach(button=>button.addEventListener("click",()=>openAuth("login")));
+      }
+    }
+    render();
+    renderAuthIntro();
+  </script>
 </body>
 </html>
