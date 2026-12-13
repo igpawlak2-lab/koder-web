@@ -743,6 +743,10 @@
           if (data?.user) {
             const profile = buildDefaultProfile(data.user.id, accountCode, displayName, "user");
             await supabaseClient.from("profiles").upsert(profile, { onConflict: "id" });
+            const mirror = getLocalCloudMirror();
+            mirror.accounts = mirror.accounts || {};
+            mirror.accounts[normalized] = { ...profile, history: [], notepad: "" };
+            saveLocalCloudMirror(mirror);
             await supabaseClient.from("recovery_codes").insert({
               user_id: data.user.id,
               code_hash: recoveryHash,
@@ -1222,14 +1226,29 @@
         if (action === "list_accounts") {
           const mirror = getLocalCloudMirror();
           const localAccounts = filterActiveAccounts(Object.values(mirror.accounts || {}), mirror);
-          if (supabaseClient && !["system-admin2", "system-kody"].includes(authProfile?.id)) {
-            const { data } = await supabaseClient.from("profiles").select("*").order("created_at", { ascending: false });
-            const cloudAccounts = filterActiveAccounts(data || [], mirror);
-            const merged = new Map(localAccounts.map(a => [normalizeAccountCode(a.account_code), a]));
-            cloudAccounts.forEach(a => merged.set(normalizeAccountCode(a.account_code), a));
-            return { accounts: Array.from(merged.values()) };
+          let cloudAccounts = [];
+          if (supabaseClient) {
+            try {
+              const { data, error } = await supabaseClient
+                .from("profiles")
+                .select("*")
+                .order("created_at", { ascending: false });
+              if (!error && Array.isArray(data)) {
+                cloudAccounts = filterActiveAccounts(data, mirror);
+              }
+            } catch (err) {
+              console.warn("Nie udało się pobrać listy kont z chmury:", err);
+            }
           }
-          return { accounts: localAccounts };
+          const merged = new Map(localAccounts.map(a => [normalizeAccountCode(a.account_code), a]));
+          cloudAccounts.forEach(a => merged.set(normalizeAccountCode(a.account_code), a));
+          if (authProfile && !["system-admin2", "system-kody"].includes(authProfile.id) && !isAccountMarkedDeleted(authProfile, mirror)) {
+            const selfCode = normalizeAccountCode(authProfile.account_code);
+            if (selfCode && !merged.has(selfCode)) {
+              merged.set(selfCode, { ...authProfile });
+            }
+          }
+          return { accounts: Array.from(merged.values()) };
         }
         if (action === "create_test_account") {
           const cleanName = String(payload.displayName || "").trim();
