@@ -891,6 +891,54 @@
       return { migrated: true };
     }
 
+    function exportAccountTransferCode() {
+      if (!authProfile) throw new Error("authentication_required");
+      const mirror = getLocalCloudMirror();
+      const acc = mirror.accounts?.[authProfile.normalized_code] || authProfile;
+      const payload = {
+        v: 1,
+        account: { ...acc },
+        history: Array.isArray(remoteData.history) ? remoteData.history : (acc.history || []),
+        notepad: typeof remoteData.notepad === "string" ? remoteData.notepad : (acc.notepad || "")
+      };
+      const bytes = new TextEncoder().encode(JSON.stringify(payload));
+      let binary = "";
+      for (let i = 0; i < bytes.length; i++) binary += String.fromCharCode(bytes[i]);
+      return `KODER1.${btoa(binary)}`;
+    }
+
+    async function importAccountTransferCode(rawCode) {
+      const cleaned = String(rawCode || "").trim();
+      if (!cleaned.startsWith("KODER1.")) throw new Error("invalid_request");
+      const encoded = cleaned.slice("KODER1.".length);
+      const binary = atob(encoded);
+      const bytes = new Uint8Array(binary.length);
+      for (let i = 0; i < binary.length; i++) bytes[i] = binary.charCodeAt(i);
+      const parsed = JSON.parse(new TextDecoder().decode(bytes));
+      if (!parsed || parsed.v !== 1 || !parsed.account?.account_code) {
+        throw new Error("invalid_request");
+      }
+      const norm = normalizeAccountCode(parsed.account.account_code);
+      const mirror = getLocalCloudMirror();
+      mirror.accounts = mirror.accounts || {};
+      mirror.deletedAccountCodes = (mirror.deletedAccountCodes || []).filter(code => normalizeAccountCode(code) !== norm);
+      mirror.deletedAccountIds = (mirror.deletedAccountIds || []).filter(idVal => idVal !== parsed.account.id);
+      mirror.accounts[norm] = {
+        ...parsed.account,
+        normalized_code: norm,
+        history: Array.isArray(parsed.history) ? parsed.history : [],
+        notepad: typeof parsed.notepad === "string" ? parsed.notepad : ""
+      };
+      saveLocalCloudMirror(mirror);
+      authProfile = { ...mirror.accounts[norm] };
+      remoteData = {
+        history: [...mirror.accounts[norm].history],
+        notepad: mirror.accounts[norm].notepad
+      };
+      sessionStorage.setItem(CLOUD_SESSION_KEY, JSON.stringify({ profile: authProfile }));
+      return authProfile;
+    }
+
     async function recoverAccount(accountCode, recoveryCode, newPassword) {
       const normalized = normalizeAccountCode(accountCode);
       const cleanRecovery = String(recoveryCode || "").trim().toUpperCase();
@@ -1703,6 +1751,15 @@
         </div>
         ${user?`<div class="card cyber-card" style="padding:17px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:12px;">Profil użytkownika</div><label class="label" for="profile-name">Nazwa</label><input id="profile-name" class="input" value="${escapeHtml(user.name)}" maxlength="32"><button class="btn btn-primary btn-small" data-action="save-profile" style="margin-top:10px;">${icon("save",13)} Zapisz profil</button><hr style="border:0;border-top:1px solid var(--line);margin:18px 0;"><div class="muted" style="font-size:11px;line-height:1.6;">Kod odzyskiwania jest przechowywany wyłącznie w postaci hasha i może zostać użyty raz. Administrator konta KODY może wydać nowy kod; każdy nowy kod jest wyświetlany tylko przy tworzeniu.</div></div><div class="card cyber-card" style="padding:17px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;">Konto</div><p class="muted" style="font-size:11px;line-height:1.6;">Profil, historia i notatnik są synchronizowane między wszystkimi Twoimi urządzeniami.</p><button class="btn btn-danger btn-small" data-action="logout">${icon("log-out",13)} Wyloguj się</button></div>`:`<div class="card cyber-card" style="padding:17px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;">Konto KODER</div><p class="muted" style="font-size:11px;">Zaloguj się, aby korzystać z konta na dowolnym komputerze i telefonie.</p><button class="btn btn-primary btn-small" data-action="login">Zaloguj się</button></div>`}
         <div class="card cyber-card" style="padding:17px;margin-bottom:13px;">
+          <div style="font-size:13px;font-weight:800;margin-bottom:8px;">Przenoszenie konta między urządzeniami</div>
+          <p class="muted" style="font-size:11px;line-height:1.6;margin:0 0 12px;">Jeśli nie korzystasz jeszcze ze wspólnej chmury, możesz wygenerować klucz przeniesienia konta z tego urządzenia i wkleić go na drugim urządzeniu.</p>
+          <div style="display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+            ${user?`<button class="btn btn-secondary btn-small" data-action="export-transfer-code">${icon("share-2",13)} Wygeneruj klucz tego konta</button>`:""}
+            <button class="btn btn-primary btn-small" data-action="import-transfer-code">${icon("download",13)} Wczytaj klucz konta</button>
+          </div>
+          <textarea id="transfer-code-box" class="textarea" style="min-height:76px;font:11px/1.4 ui-monospace,monospace;" placeholder="Tutaj pojawi się klucz eksportu lub wklej klucz z innego urządzenia..."></textarea>
+        </div>
+        <div class="card cyber-card" style="padding:17px;margin-bottom:13px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
             <div style="font-size:13px;font-weight:800;">Synchronizacja między urządzeniami (Chmura)</div>
             <span class="pill">${isSupabaseConfigured()?"Połączono":"Wymaga konfiguracji"}</span>
@@ -1805,6 +1862,25 @@
       if(action==="send-support") {if(!user)return openAuth("login");const text=document.getElementById("support-input").value.trim();if(!text)return notify("Wpisz treść zgłoszenia.","error");await callKoderFunction("app-data",{action:"create_support_thread",text});await loadAuthenticatedData();render();notify("Wiadomość wysłana do zespołu.");return;}
       if(action==="send-staff") {if(!isStaff())return notify("Ta funkcja jest dostępna tylko dla zespołu.","error");const input=document.getElementById("staff-input");const text=input.value.trim();if(!text)return;await callKoderFunction("app-data",{action:"send_staff_message",text});await loadAuthenticatedData();render();return;}
       if(action==="save-profile") {if(!user)return;const name=document.getElementById("profile-name").value.trim();if(name.length<2||[...name].length>32)return notify("Nazwa musi mieć od 2 do 32 znaków.","error");authProfile=await updateOwnProfile({display_name:name});render();notify("Profil został zaktualizowany.");return;}
+      if(action==="export-transfer-code") {
+        if(!user)return openAuth("login");
+        const code=exportAccountTransferCode();
+        const box=document.getElementById("transfer-code-box");
+        if(box)box.value=code;
+        await copyText(code);
+        notify("Wygenerowano i skopiowano klucz przeniesienia konta.");
+        return;
+      }
+      if(action==="import-transfer-code") {
+        const box=document.getElementById("transfer-code-box");
+        const raw=(box?.value||"").trim()||(window.prompt("Wklej klucz przeniesienia konta (zaczyna się od KODER1.):")||"").trim();
+        if(!raw)return notify("Wklej klucz przeniesienia konta.","error");
+        const imported=await importAccountTransferCode(raw);
+        await loadAuthenticatedData();
+        render();
+        notify(`Wczytano konto ${imported.account_code} na to urządzenie.`);
+        return;
+      }
       if(action==="save-cloud-config") {
         const url=document.getElementById("cloud-url").value.trim();
         const anonKey=document.getElementById("cloud-anon-key").value.trim();
