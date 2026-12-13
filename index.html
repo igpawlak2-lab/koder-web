@@ -11,13 +11,101 @@
         body {
             font-family: 'Inter', sans-serif;
             transition: background-color 0.3s ease, color 0.3s ease;
-            background-image: radial-gradient(#cbd5e1 0.75px, transparent 0.75px);
-            background-size: 20px 20px;
+            background-image:
+                radial-gradient(900px circle at 8% 0%, rgba(59, 130, 246, 0.12), transparent 42%),
+                radial-gradient(900px circle at 100% 12%, rgba(16, 185, 129, 0.10), transparent 40%),
+                radial-gradient(#cbd5e1 0.75px, transparent 0.75px);
+            background-size: auto, auto, 20px 20px;
+        }
+        .cyber-card {
+            background: rgba(255, 255, 255, 0.72);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            border: 1px solid rgba(148, 163, 184, 0.32);
+            box-shadow: 0 10px 24px rgba(15, 23, 42, 0.06), inset 0 1px 0 rgba(255, 255, 255, 0.7);
         }
         .periodic-card {
-            background: linear-gradient(145deg, #ffffff 0%, #f1f5f9 100%);
-            border: 1px solid #cbd5e1;
-            box-shadow: 0 4px 10px rgba(15, 23, 42, 0.08), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+            background: linear-gradient(145deg, #ffffff 0%, #eff6ff 100%);
+            border: 1px solid #bfdbfe;
+            box-shadow: 0 4px 10px rgba(37, 99, 235, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+        }
+        body[data-preset="ciemna"] {
+            color: #e2e8f0;
+            background-color: #0b1120;
+            background-image:
+                radial-gradient(900px circle at 8% 0%, rgba(56, 189, 248, 0.12), transparent 42%),
+                radial-gradient(900px circle at 100% 12%, rgba(16, 185, 129, 0.10), transparent 40%),
+                radial-gradient(#334155 0.75px, transparent 0.75px);
+            background-size: auto, auto, 20px 20px;
+        }
+        body[data-preset="ciemna"] .cyber-card,
+        body[data-preset="ciemna"] .bg-white {
+            color: #e2e8f0 !important;
+            background: rgba(15, 23, 42, 0.86) !important;
+            border-color: #334155 !important;
+        }
+        body[data-preset="ciemna"] .bg-slate-50 { background-color: #111c30 !important; }
+        body[data-preset="ciemna"] .bg-slate-100 { background-color: #1e293b !important; }
+        body[data-preset="ciemna"] .bg-slate-200 { background-color: #334155 !important; }
+        body[data-preset="ciemna"] .border-slate-100,
+        body[data-preset="ciemna"] .border-slate-200,
+        body[data-preset="ciemna"] .border-slate-300 { border-color: #334155 !important; }
+        body[data-preset="ciemna"] .text-slate-900 { color: #f1f5f9 !important; }
+        body[data-preset="ciemna"] .text-slate-800,
+        body[data-preset="ciemna"] .text-slate-700 { color: #cbd5e1 !important; }
+        body[data-preset="ciemna"] .text-slate-600,
+        body[data-preset="ciemna"] .text-slate-500 { color: #94a3b8 !important; }
+        body[data-preset="ciemna"] .text-slate-400 { color: #64748b !important; }
+        body[data-preset="ciemna"] .periodic-card {
+            color: #e2e8f0 !important;
+            background: linear-gradient(145deg, #1e293b 0%, #172554 100%) !important;
+            border-color: #475569 !important;
+            box-shadow: 0 4px 12px rgba(2, 6, 23, 0.35), inset 0 1px 0 rgba(148, 163, 184, 0.12);
+        }
+        body[data-preset="ciemna"] input:not([type="color"]),
+        body[data-preset="ciemna"] select,
+        body[data-preset="ciemna"] textarea {
+            color: #f1f5f9 !important;
+            background-color: #0f172a !important;
+            border-color: #475569 !important;
+        }
+        body[data-preset="jesienna"] {
+            color: #431407;
+            background-color: #fdf6ec;
+            background-image:
+                radial-gradient(900px circle at 8% 0%, rgba(234, 88, 12, 0.12), transparent 42%),
+                radial-gradient(900px circle at 100% 12%, rgba(217, 119, 6, 0.10), transparent 40%),
+                radial-gradient(#fed7aa 0.75px, transparent 0.75px);
+            background-size: auto, auto, 20px 20px;
+        }
+        body[data-preset="jesienna"] .cyber-card,
+        body[data-preset="jesienna"] .bg-white {
+            background: rgba(255, 251, 245, 0.82) !important;
+            border-color: #fed7aa !important;
+        }
+        body[data-preset="jesienna"] .periodic-card {
+            background: linear-gradient(145deg, #fff7ed 0%, #ffedd5 100%) !important;
+            border-color: #fdba74 !important;
+            box-shadow: 0 4px 10px rgba(194, 65, 12, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+        }
+        body[data-preset="fioletowa"] {
+            color: #2e1065;
+            background-color: #f5f0ff;
+            background-image:
+                radial-gradient(900px circle at 8% 0%, rgba(147, 51, 234, 0.12), transparent 42%),
+                radial-gradient(900px circle at 100% 12%, rgba(126, 34, 206, 0.10), transparent 40%),
+                radial-gradient(#ddd6fe 0.75px, transparent 0.75px);
+            background-size: auto, auto, 20px 20px;
+        }
+        body[data-preset="fioletowa"] .cyber-card,
+        body[data-preset="fioletowa"] .bg-white {
+            background: rgba(252, 250, 255, 0.82) !important;
+            border-color: #ddd6fe !important;
+        }
+        body[data-preset="fioletowa"] .periodic-card {
+            background: linear-gradient(145deg, #faf5ff 0%, #ede9fe 100%) !important;
+            border-color: #c4b5fd !important;
+            box-shadow: 0 4px 10px rgba(109, 40, 217, 0.10), inset 0 1px 0 rgba(255, 255, 255, 0.9);
         }
         ::-webkit-scrollbar { width: 6px; height: 6px; }
         ::-webkit-scrollbar-track { background: rgba(0,0,0,0.05); border-radius: 4px; }
@@ -785,6 +873,9 @@
                 badgeIcon = "sparkles";
             }
 
+            const visualPreset = userProfile.visual_preset || "jasna";
+            document.body.dataset.preset = visualPreset;
+
             const themeColor = userProfile.theme_color || "#2563EB";
             const bgColor = userProfile.bg_color || "#f4f6f9";
             const btnColor = userProfile.clear_btn_color || "#10B981";
@@ -815,7 +906,7 @@
             `).join("") || `<p class="text-xs text-slate-400">Brak komentarzy. Bądź pierwszy!</p>`;
 
             app.innerHTML = `
-                <header class="flex flex-wrap items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 border-t-4 mb-6" style="border-top-color: ${themeColor}">
+                <header class="cyber-card flex flex-wrap items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 border-t-4 mb-6" style="border-top-color: ${themeColor}">
                     <div class="flex flex-wrap items-center gap-3.5">
                         <div class="w-11 h-11 rounded-lg flex items-center justify-center text-white shadow-xs shrink-0" style="background-color: ${themeColor}">
                             <i data-lucide="flask-conical" class="w-6 h-6"></i>
@@ -861,7 +952,7 @@
                         ` : ''}
 
                         ${state.activeTab === 'main' ? `
-                            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-5">
+                            <div class="cyber-card bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-5">
                                 <div class="flex items-center justify-between gap-4 border-b border-slate-100 pb-3">
                                     <div>
                                         <h2 class="text-base font-extrabold text-slate-900">Warsztat Kodowania i Dekodowania</h2>
@@ -921,7 +1012,7 @@
                             </div>
                         ` : renderStaffChatSection(btnColor)}
 
-                        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3.5">
+                        <div class="cyber-card bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3.5">
                             <div class="flex items-center gap-2 border-b border-slate-100 pb-2.5">
                                 <i data-lucide="megaphone" class="w-4 h-4 text-blue-600"></i>
                                 <h2 class="font-bold text-base text-slate-900">Tablica Ogłoszeń</h2>
@@ -950,7 +1041,7 @@
                             ` : ''}
                         </div>
 
-                        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+                        <div class="cyber-card bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
                             <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
                                 <h2 class="font-bold text-base text-slate-900">Społeczność i Opinie</h2>
                                 <button onclick="toggleLike()" class="px-3.5 py-1.5 rounded-lg font-bold text-xs flex items-center gap-1.5 border transition ${userProfile.has_liked ? 'bg-rose-50 text-rose-600 border-rose-200' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
@@ -971,7 +1062,7 @@
                     </div>
 
                     <div class="lg:col-span-5 space-y-5">
-                        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
+                        <div class="cyber-card bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
                             <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
                                 <h2 class="font-bold text-sm text-slate-900 flex items-center gap-2">
                                     <i data-lucide="history" class="w-4 h-4 text-slate-500"></i> Historia operacji
@@ -983,7 +1074,7 @@
                             </div>
                         </div>
 
-                        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
+                        <div class="cyber-card bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
                             <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
                                 <h2 class="font-bold text-sm text-slate-900 flex items-center gap-2">
                                     <i data-lucide="notebook-pen" class="w-4 h-4 text-slate-500"></i> Prywatny Notatnik
@@ -993,7 +1084,7 @@
                             <textarea id="notepad-area" rows="4" placeholder="Zapisz swoje notatki lub tajne kody..." class="w-full p-3 rounded-lg border border-slate-200 bg-amber-50/40 text-xs outline-none focus:border-blue-400">${userProfile.notepad || ''}</textarea>
                         </div>
 
-                        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
+                        <div class="cyber-card bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
                             <div class="flex items-center justify-between">
                                 <h2 class="font-bold text-sm text-slate-900 flex items-center gap-2">
                                     <i data-lucide="life-buoy" class="w-4 h-4 text-blue-600"></i> Centrum Pomocy (Support)
@@ -1005,7 +1096,7 @@
                             ${state.supportOpen ? renderSupportSection(isStaff, btnColor) : `<p class="text-xs text-slate-400">Kliknij „Otwórz”, aby skontaktować się z administracją.</p>`}
                         </div>
 
-                        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+                        <div class="cyber-card bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
                             <h2 class="font-bold text-sm text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-2.5">
                                 <i data-lucide="settings" class="w-4 h-4 text-slate-500"></i> Ustawienia Konta i Wyglądu
                             </h2>
@@ -1029,6 +1120,16 @@
                                     <input type="password" id="new-pass-input" placeholder="${userProfile.password ? 'Zmień hasło...' : 'Ustaw nowe hasło...'}" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:border-blue-500">
                                     <button onclick="updatePassword()" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg transition">Ustaw</button>
                                     ${userProfile.password ? `<button onclick="removePassword()" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold rounded-lg transition">Usuń</button>` : ''}
+                                </div>
+                            </div>
+
+                            <div class="space-y-2 border-t border-slate-100 pt-3">
+                                <label class="block text-xs font-bold text-slate-600">Motyw wizualny</label>
+                                <div class="grid grid-cols-2 gap-2">
+                                    <button id="jasna" type="button" onclick="setVisualPreset('jasna')" class="py-2 rounded-lg border text-xs font-bold transition ${visualPreset === 'jasna' ? 'text-white border-transparent shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200'}" style="${visualPreset === 'jasna' ? `background-color:${themeColor}` : ''}">Jasna</button>
+                                    <button id="ciemna" type="button" onclick="setVisualPreset('ciemna')" class="py-2 rounded-lg border text-xs font-bold transition ${visualPreset === 'ciemna' ? 'text-white border-transparent shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200'}" style="${visualPreset === 'ciemna' ? `background-color:${themeColor}` : ''}">Ciemna</button>
+                                    <button id="jesienna" type="button" onclick="setVisualPreset('jesienna')" class="py-2 rounded-lg border text-xs font-bold transition ${visualPreset === 'jesienna' ? 'text-white border-transparent shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200'}" style="${visualPreset === 'jesienna' ? `background-color:${themeColor}` : ''}">Jesienna</button>
+                                    <button id="fioletowa" type="button" onclick="setVisualPreset('fioletowa')" class="py-2 rounded-lg border text-xs font-bold transition ${visualPreset === 'fioletowa' ? 'text-white border-transparent shadow-sm' : 'bg-slate-50 text-slate-700 border-slate-200'}" style="${visualPreset === 'fioletowa' ? `background-color:${themeColor}` : ''}">Fioletowa</button>
                                 </div>
                             </div>
 
@@ -1280,6 +1381,25 @@
         window.setMode = (m) => { state.mode = m; state.lastOutput = ""; render(); };
         window.switchMainTab = (t) => { state.activeTab = t; render(); };
         window.toggleSupport = () => { state.supportOpen = !state.supportOpen; render(); };
+        window.setVisualPreset = (preset) => {
+            const presets = {
+                jasna: { theme: "#2563EB", bg: "#f4f6f9", btn: "#10B981" },
+                ciemna: { theme: "#38BDF8", bg: "#0b1120", btn: "#10B981" },
+                jesienna: { theme: "#EA580C", bg: "#fdf6ec", btn: "#D97706" },
+                fioletowa: { theme: "#9333EA", bg: "#f5f0ff", btn: "#7E22CE" }
+            };
+            const palette = presets[preset];
+            const userProfile = state.store.user_data[state.currentUser];
+            if (!palette || !userProfile) return;
+
+            userProfile.visual_preset = preset;
+            userProfile.theme_color = palette.theme;
+            userProfile.bg_color = palette.bg;
+            userProfile.clear_btn_color = palette.btn;
+            saveStore();
+            showToast(`Zastosowano motyw: ${preset}`, "success");
+            render();
+        };
 
         window.processEncoder = () => {
             const raw = document.getElementById("encoder-input").value.trim();
