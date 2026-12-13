@@ -18,11 +18,11 @@
         ::-webkit-scrollbar-thumb:hover { background: rgba(0,0,0,0.35); }
     </style>
 </head>
-<body class="min-h-screen bg-slate-50 text-slate-900">
+<body class="min-h-screen bg-[#f4f6f9] text-slate-900 selection:bg-blue-600 selection:text-white">
 
     <div id="toast-container" class="fixed top-4 right-4 z-50 flex flex-col gap-2 max-w-sm w-full pointer-events-none"></div>
 
-    <div id="app" class="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8 py-6"></div>
+    <div id="app" class="max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 py-6"></div>
 
     <script>
         const DATA_MAP = {
@@ -367,18 +367,22 @@
             if (state.currentUser === "kody") {
                 if (!state.kodyAuth) {
                     app.innerHTML = `
-                        <div class="max-w-md mx-auto mt-16 bg-white p-8 rounded-2xl shadow-xl border border-slate-200">
-                            <div class="flex items-center gap-3 mb-4 text-indigo-600">
-                                <i data-lucide="shield-check" class="w-8 h-8"></i>
-                                <h1 class="text-2xl font-bold text-slate-900">Panel Kodów Bezpieczeństwa</h1>
+                        <div class="max-w-md mx-auto mt-14 bg-white p-7 rounded-xl shadow-md border border-slate-200">
+                            <div class="border-b border-slate-200 pb-4 mb-5">
+                                <div class="text-xs font-bold uppercase tracking-wider text-indigo-600 mb-1">Moduł awaryjny • KODY</div>
+                                <h1 class="text-2xl font-extrabold text-slate-900">Panel Kodów Bezpieczeństwa</h1>
+                                <p class="text-xs text-slate-500 mt-1">Weryfikacja tożsamości administratora kodów.</p>
                             </div>
-                            <p class="text-sm text-slate-500 mb-6">Weryfikacja tożsamości administratora kodów.</p>
                             <form id="kody-login-form" class="space-y-4">
-                                <input type="password" id="kody-pass" placeholder="Wpisz hasło..." class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-indigo-500 outline-none">
-                                <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-xl transition">Zaloguj do panelu</button>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Hasło dostępu</label>
+                                    <input type="password" id="kody-pass" placeholder="Wpisz hasło..." class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 outline-none text-sm">
+                                </div>
+                                <button type="submit" class="w-full bg-indigo-600 hover:bg-indigo-700 text-white font-semibold py-2.5 rounded-lg transition shadow-sm text-sm">Zaloguj do panelu</button>
                             </form>
-                            <hr class="my-6 border-slate-200">
-                            <button onclick="logoutUser()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-medium py-2 rounded-xl transition text-sm">Powrót do ekranu logowania</button>
+                            <div class="mt-5 pt-4 border-t border-slate-200">
+                                <button onclick="logoutUser()" class="w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2 rounded-lg transition text-xs">Powrót do ekranu logowania</button>
+                            </div>
                         </div>
                     `;
                     lucide.createIcons();
@@ -410,18 +414,19 @@
                 }
 
                 app.innerHTML = `
-                    <div class="max-w-4xl mx-auto bg-white p-6 sm:p-8 rounded-2xl shadow-lg border border-slate-200">
-                        <div class="flex flex-wrap items-center justify-between gap-4 mb-6">
+                    <div class="max-w-4xl mx-auto bg-white p-6 rounded-xl shadow-md border border-slate-200">
+                        <div class="flex flex-wrap items-center justify-between gap-4 pb-4 mb-5 border-b border-slate-200">
                             <div>
-                                <h1 class="text-2xl font-bold text-slate-900">Lista Kodów Bezpieczeństwa</h1>
-                                <p class="text-sm text-slate-500">Podgląd kodów weryfikacyjnych wszystkich kont w bazie.</p>
+                                <div class="text-xs font-bold uppercase tracking-wider text-indigo-600 mb-0.5">Konto awaryjne • KODY</div>
+                                <h1 class="text-2xl font-extrabold text-slate-900">Lista Kodów Bezpieczeństwa</h1>
+                                <p class="text-xs text-slate-500">Podgląd kodów weryfikacyjnych wszystkich kont w bazie.</p>
                             </div>
-                            <button onclick="logoutUser()" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-xl font-medium text-sm transition">Wyloguj z panelu</button>
+                            <button onclick="logoutUser()" class="px-4 py-2 bg-rose-600 hover:bg-rose-700 text-white rounded-lg font-semibold text-xs transition shadow-sm">Wyloguj z panelu</button>
                         </div>
-                        <div class="overflow-x-auto rounded-xl border border-slate-200">
+                        <div class="overflow-x-auto rounded-lg border border-slate-200">
                             <table class="w-full text-left border-collapse">
                                 <thead>
-                                    <tr class="bg-slate-100 text-slate-600 text-xs uppercase">
+                                    <tr class="bg-slate-100 text-slate-700 text-xs uppercase border-b border-slate-200">
                                         <th class="py-3 px-4">Klucz / Login</th>
                                         <th class="py-3 px-4">Nick</th>
                                         <th class="py-3 px-4">Kod Bezpieczeństwa</th>
@@ -439,15 +444,24 @@
             if (state.currentUser === "admin2") {
                 if (!state.admin2Auth) {
                     app.innerHTML = `
-                        <div class="max-w-md mx-auto mt-12 bg-white p-8 rounded-2xl shadow-xl border-2 border-rose-500">
-                            <h1 class="text-2xl font-extrabold text-rose-600 mb-2">SYSTEM RATUNKOWY (admin2)</h1>
-                            <p class="text-sm text-slate-500 mb-6">Wymagana podwójna autoryzacja awaryjna.</p>
+                        <div class="max-w-md mx-auto mt-12 bg-white p-7 rounded-xl shadow-md border-2 border-rose-500">
+                            <div class="border-b border-rose-100 pb-4 mb-5">
+                                <div class="text-xs font-extrabold uppercase tracking-wider text-rose-600 mb-1">Konto awaryjne • ADMIN2</div>
+                                <h1 class="text-2xl font-extrabold text-slate-900">SYSTEM RATUNKOWY</h1>
+                                <p class="text-xs text-slate-500 mt-1">Wymagana podwójna autoryzacja awaryjna.</p>
+                            </div>
                             <form id="a2-login" class="space-y-4">
-                                <input type="password" id="a2-p1" placeholder="Pierwsze hasło ratunkowe..." class="w-full px-4 py-2.5 rounded-xl border border-slate-300 outline-none focus:border-rose-500">
-                                <input type="password" id="a2-p2" placeholder="Drugie hasło ratunkowe..." class="w-full px-4 py-2.5 rounded-xl border border-slate-300 outline-none focus:border-rose-500">
-                                <button type="submit" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 rounded-xl transition">Uzyskaj dostęp awaryjny</button>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Pierwsze hasło ratunkowe</label>
+                                    <input type="password" id="a2-p1" placeholder="Pierwsze hasło ratunkowe..." class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-200 text-sm">
+                                </div>
+                                <div>
+                                    <label class="block text-xs font-semibold text-slate-700 mb-1">Drugie hasło ratunkowe</label>
+                                    <input type="password" id="a2-p2" placeholder="Drugie hasło ratunkowe..." class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 outline-none focus:border-rose-500 focus:ring-2 focus:ring-rose-200 text-sm">
+                                </div>
+                                <button type="submit" class="w-full bg-rose-600 hover:bg-rose-700 text-white font-bold py-2.5 rounded-lg transition shadow-sm text-sm">Uzyskaj dostęp awaryjny</button>
                             </form>
-                            <button onclick="logoutUser()" class="mt-4 w-full bg-slate-100 hover:bg-slate-200 text-slate-700 py-2 rounded-xl text-sm">Anuluj i wróć</button>
+                            <button onclick="logoutUser()" class="mt-4 w-full bg-slate-100 hover:bg-slate-200 text-slate-700 font-semibold py-2 rounded-lg text-xs transition">Anuluj i wróć</button>
                         </div>
                     `;
                     document.getElementById("a2-login").onsubmit = (e) => {
@@ -480,44 +494,45 @@
                 `).join("");
 
                 app.innerHTML = `
-                    <div class="max-w-5xl mx-auto space-y-6">
-                        <div class="bg-rose-600 text-white p-6 rounded-2xl shadow-lg flex flex-wrap justify-between items-center gap-4">
+                    <div class="max-w-5xl mx-auto space-y-5">
+                        <div class="bg-white border-l-4 border-rose-600 p-5 rounded-xl shadow-sm flex flex-wrap justify-between items-center gap-4">
                             <div>
-                                <h1 class="text-2xl font-extrabold">SYSTEM RATUNKOWY (admin2)</h1>
-                                <p class="text-rose-100 text-sm">Pełna kontrola nad bazą danych, rangami i resetem haseł.</p>
+                                <div class="text-xs font-extrabold uppercase tracking-wider text-rose-600">Tryb ratunkowy • ADMIN2</div>
+                                <h1 class="text-2xl font-extrabold text-slate-900">SYSTEM RATUNKOWY</h1>
+                                <p class="text-slate-500 text-xs mt-0.5">Pełna kontrola nad bazą danych, kontami testowymi i resetem haseł.</p>
                             </div>
                             <div class="flex gap-2">
-                                <button onclick="loginUser('admin', true)" class="px-4 py-2 bg-white text-rose-600 font-bold rounded-xl text-sm">Przejdź na konto ADMIN</button>
-                                <button onclick="logoutUser()" class="px-4 py-2 bg-rose-800 text-white font-medium rounded-xl text-sm">Wyloguj</button>
+                                <button onclick="loginUser('admin', true)" class="px-4 py-2 bg-blue-600 hover:bg-blue-700 text-white font-semibold rounded-lg text-xs shadow-sm transition">Przejdź na konto ADMIN</button>
+                                <button onclick="logoutUser()" class="px-4 py-2 bg-slate-800 hover:bg-slate-900 text-white font-semibold rounded-lg text-xs transition">Wyloguj</button>
                             </div>
                         </div>
 
-                        <div class="grid grid-cols-1 md:grid-cols-2 gap-6">
-                            <div class="bg-white p-6 rounded-2xl shadow border border-slate-200 space-y-4">
-                                <h2 class="font-bold text-lg">Generator Kont Testowych (20 min)</h2>
-                                <div class="grid grid-cols-2 gap-2">
-                                    <button onclick="createTestAccount('user')" class="p-2.5 bg-slate-100 hover:bg-slate-200 rounded-xl font-semibold text-sm">+ USER TEST</button>
-                                    <button onclick="createTestAccount('vip')" class="p-2.5 bg-purple-100 hover:bg-purple-200 text-purple-800 rounded-xl font-semibold text-sm">+ VIP TEST</button>
-                                    <button onclick="createTestAccount('mod')" class="p-2.5 bg-amber-100 hover:bg-amber-200 text-amber-800 rounded-xl font-semibold text-sm">+ MOD TEST</button>
-                                    <button onclick="createTestAccount('admin')" class="p-2.5 bg-rose-100 hover:bg-rose-200 text-rose-800 rounded-xl font-semibold text-sm">+ ADMIN TEST</button>
+                        <div class="grid grid-cols-1 md:grid-cols-2 gap-5">
+                            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+                                <h2 class="font-bold text-base text-slate-900 border-b border-slate-100 pb-2">Generator Kont Testowych (20 min)</h2>
+                                <div class="grid grid-cols-2 gap-2.5">
+                                    <button onclick="createTestAccount('user')" class="p-2.5 bg-slate-100 hover:bg-slate-200 text-slate-800 rounded-lg font-semibold text-xs border border-slate-200 transition">+ USER TEST</button>
+                                    <button onclick="createTestAccount('vip')" class="p-2.5 bg-purple-50 hover:bg-purple-100 text-purple-800 rounded-lg font-semibold text-xs border border-purple-200 transition">+ VIP TEST</button>
+                                    <button onclick="createTestAccount('mod')" class="p-2.5 bg-amber-50 hover:bg-amber-100 text-amber-800 rounded-lg font-semibold text-xs border border-amber-200 transition">+ MOD TEST</button>
+                                    <button onclick="createTestAccount('admin')" class="p-2.5 bg-rose-50 hover:bg-rose-100 text-rose-800 rounded-lg font-semibold text-xs border border-rose-200 transition">+ ADMIN TEST</button>
                                 </div>
                             </div>
 
-                            <div class="bg-white p-6 rounded-2xl shadow border border-slate-200 space-y-4">
-                                <h2 class="font-bold text-lg">Awaryjny Reset Hasła</h2>
+                            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
+                                <h2 class="font-bold text-base text-slate-900 border-b border-slate-100 pb-2">Awaryjny Reset Hasła</h2>
                                 <div class="space-y-2 max-h-28 overflow-y-auto">${resetsHtml}</div>
                                 <form id="a2-reset-form" class="space-y-2">
-                                    <input type="text" id="a2-rk" placeholder="Klucz konta (ID)..." class="w-full px-3 py-2 border rounded-xl text-sm">
-                                    <input type="text" id="a2-rc" placeholder="6-cyfrowy Kod Bezpieczeństwa..." class="w-full px-3 py-2 border rounded-xl text-sm">
-                                    <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-2 rounded-xl text-sm">Usuń hasło konta</button>
+                                    <input type="text" id="a2-rk" placeholder="Klucz konta (ID)..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:border-blue-500">
+                                    <input type="text" id="a2-rc" placeholder="6-cyfrowy Kod Bezpieczeństwa..." class="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:border-blue-500">
+                                    <button type="submit" class="w-full bg-amber-600 hover:bg-amber-700 text-white font-bold py-2 rounded-lg text-xs transition shadow-sm">Usuń hasło konta</button>
                                 </form>
                             </div>
                         </div>
 
-                        <div class="bg-white p-6 rounded-2xl shadow border border-slate-200 space-y-4">
-                            <h2 class="font-bold text-lg text-rose-600">Permanentne Wymazywanie Kont (Wipe)</h2>
+                        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
+                            <h2 class="font-bold text-base text-rose-600 border-b border-slate-100 pb-2">Permanentne Wymazywanie Kont (Wipe)</h2>
                             <div class="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-3 gap-2 max-h-64 overflow-y-auto">
-                                ${wipeHtml || '<p class="text-sm text-slate-400">Brak innych kont.</p>'}
+                                ${wipeHtml || '<p class="text-xs text-slate-400">Brak innych kont.</p>'}
                             </div>
                         </div>
                     </div>
@@ -543,46 +558,46 @@
 
             if (!state.currentUser) {
                 app.innerHTML = `
-                    <div class="max-w-md mx-auto mt-10 bg-white p-8 rounded-3xl shadow-xl border border-slate-200">
-                        <div class="text-center mb-6">
-                            <div class="inline-flex items-center justify-center w-14 h-14 rounded-2xl bg-blue-600 text-white mb-3 shadow-lg shadow-blue-200">
-                                <i data-lucide="atom" class="w-8 h-8"></i>
+                    <div class="max-w-md mx-auto mt-10 bg-white p-7 rounded-xl shadow-md border border-slate-200">
+                        <div class="text-center border-b border-slate-200 pb-5 mb-5">
+                            <div class="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-blue-600 text-white mb-2.5 shadow-sm">
+                                <i data-lucide="flask-conical" class="w-6 h-6"></i>
                             </div>
-                            <h1 class="text-3xl font-extrabold tracking-tight text-slate-900">KODER</h1>
-                            <p class="text-sm text-slate-500 mt-1">Uniwersalny system kodowania pierwiastkami</p>
+                            <h1 class="text-2xl font-extrabold tracking-tight text-slate-900">KODER</h1>
+                            <p class="text-xs text-slate-500 mt-1">System kodowania i dekodowania wiadomości pierwiastkami</p>
                         </div>
 
-                        <div class="flex bg-slate-100 p-1 rounded-xl mb-6">
-                            <button id="tab-btn-login" class="flex-1 py-2 text-sm font-bold rounded-lg bg-white shadow text-slate-900 transition">Zaloguj się</button>
-                            <button id="tab-btn-reg" class="flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-900 transition">Załóż konto</button>
+                        <div class="flex bg-slate-100 p-1 rounded-lg border border-slate-200 mb-5">
+                            <button id="tab-btn-login" class="flex-1 py-2 text-xs font-bold rounded-md bg-white shadow-sm text-slate-900 transition">Zaloguj się</button>
+                            <button id="tab-btn-reg" class="flex-1 py-2 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition">Załóż konto</button>
                         </div>
 
                         <form id="login-form" class="space-y-4">
                             <div>
-                                <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Klucz konta (Login)</label>
-                                <input type="text" id="log-key" placeholder="np. admin, kody, admin2 lub własny login" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none" required>
+                                <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Klucz konta (Login)</label>
+                                <input type="text" id="log-key" placeholder="np. admin, kody, admin2 lub własny login" class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm" required>
                             </div>
                             <div>
-                                <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Hasło (jeśli ustawiono)</label>
-                                <input type="password" id="log-pass" placeholder="Wpisz hasło..." class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none">
+                                <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Hasło (jeśli ustawiono)</label>
+                                <input type="password" id="log-pass" placeholder="Wpisz hasło..." class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm">
                             </div>
-                            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl shadow-md transition">Wejdź do systemu</button>
+                            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg shadow-sm transition text-sm">Wejdź do systemu</button>
                         </form>
 
                         <form id="reg-form" class="space-y-4 hidden">
                             <div>
-                                <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Wybierz unikalny klucz (Login)</label>
-                                <input type="text" id="reg-key" placeholder="np. janek2026" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none" required>
+                                <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Wybierz unikalny klucz (Login)</label>
+                                <input type="text" id="reg-key" placeholder="np. janek2026" class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm" required>
                             </div>
                             <div>
-                                <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Twój podpis / Nick</label>
-                                <input type="text" id="reg-nick" placeholder="np. Janek" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none">
+                                <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Twój podpis / Nick</label>
+                                <input type="text" id="reg-nick" placeholder="np. Janek" class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm">
                             </div>
                             <div>
-                                <label class="block text-xs font-bold uppercase text-slate-500 mb-1">Hasło (opcjonalne)</label>
-                                <input type="password" id="reg-pass" placeholder="Zostaw puste dla logowania kluczem" class="w-full px-4 py-2.5 rounded-xl border border-slate-300 focus:ring-2 focus:ring-blue-500 outline-none">
+                                <label class="block text-xs font-bold uppercase text-slate-600 mb-1">Hasło (opcjonalne)</label>
+                                <input type="password" id="reg-pass" placeholder="Zostaw puste dla logowania kluczem" class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm">
                             </div>
-                            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-xl shadow-md transition">Utwórz nowe konto</button>
+                            <button type="submit" class="w-full bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-2.5 rounded-lg shadow-sm transition text-sm">Utwórz nowe konto</button>
                         </form>
                     </div>
                 `;
@@ -596,14 +611,14 @@
                 btnLogin.onclick = () => {
                     formLogin.classList.remove("hidden");
                     formReg.classList.add("hidden");
-                    btnLogin.className = "flex-1 py-2 text-sm font-bold rounded-lg bg-white shadow text-slate-900 transition";
-                    btnReg.className = "flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-900 transition";
+                    btnLogin.className = "flex-1 py-2 text-xs font-bold rounded-md bg-white shadow-sm text-slate-900 transition";
+                    btnReg.className = "flex-1 py-2 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition";
                 };
                 btnReg.onclick = () => {
                     formReg.classList.remove("hidden");
                     formLogin.classList.add("hidden");
-                    btnReg.className = "flex-1 py-2 text-sm font-bold rounded-lg bg-white shadow text-slate-900 transition";
-                    btnLogin.className = "flex-1 py-2 text-sm font-semibold rounded-lg text-slate-500 hover:text-slate-900 transition";
+                    btnReg.className = "flex-1 py-2 text-xs font-bold rounded-md bg-white shadow-sm text-slate-900 transition";
+                    btnLogin.className = "flex-1 py-2 text-xs font-semibold rounded-md text-slate-600 hover:text-slate-900 transition";
                 };
 
                 formLogin.onsubmit = (e) => {
@@ -669,25 +684,25 @@
             if (userProfile.password && !state.authenticated) {
                 const secCode = await generateAccountSecureCode(state.currentUser);
                 app.innerHTML = `
-                    <div class="max-w-md mx-auto mt-12 bg-white p-8 rounded-2xl shadow-xl border border-slate-200 space-y-6">
-                        <div>
-                            <h2 class="text-xl font-bold text-slate-900">Konto zabezpieczone hasłem</h2>
-                            <p class="text-sm text-slate-500">Konto: <span class="font-mono font-bold">${state.currentUser}</span></p>
+                    <div class="max-w-md mx-auto mt-12 bg-white p-7 rounded-xl shadow-md border border-slate-200 space-y-5">
+                        <div class="border-b border-slate-200 pb-3">
+                            <h2 class="text-lg font-extrabold text-slate-900">Konto zabezpieczone hasłem</h2>
+                            <p class="text-xs text-slate-500">Konto: <span class="font-mono font-bold text-slate-800">${state.currentUser}</span></p>
                         </div>
-                        <form id="unlock-form" class="space-y-4">
-                            <input type="password" id="unlock-pass" placeholder="Wpisz hasło..." class="w-full px-4 py-2.5 rounded-xl border border-slate-300 outline-none focus:ring-2 focus:ring-blue-500" required>
-                            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-xl">Odblokuj dostęp</button>
+                        <form id="unlock-form" class="space-y-3.5">
+                            <input type="password" id="unlock-pass" placeholder="Wpisz hasło..." class="w-full px-3.5 py-2.5 rounded-lg border border-slate-300 outline-none focus:ring-2 focus:ring-blue-500 text-sm" required>
+                            <button type="submit" class="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-2.5 rounded-lg text-sm shadow-sm transition">Odblokuj dostęp</button>
                         </form>
                         <hr class="border-slate-200">
-                        <div class="space-y-3">
-                            <h3 class="text-sm font-bold text-slate-700">Zapomniałeś hasła?</h3>
+                        <div class="space-y-2.5">
+                            <h3 class="text-xs font-bold uppercase text-slate-700">Zapomniałeś hasła?</h3>
                             <p class="text-xs text-slate-500">Podaj swój 6-cyfrowy Kod Bezpieczeństwa, aby wysłać prośbę o reset.</p>
                             <form id="req-reset-form" class="flex gap-2">
-                                <input type="text" id="req-code" maxlength="6" placeholder="123456" class="flex-1 px-3 py-2 border rounded-xl text-sm font-mono">
-                                <button type="submit" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-xl text-xs">Wyślij prośbę</button>
+                                <input type="text" id="req-code" maxlength="6" placeholder="123456" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-sm font-mono outline-none focus:border-amber-500">
+                                <button type="submit" class="px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white font-bold rounded-lg text-xs transition">Wyślij prośbę</button>
                             </form>
                         </div>
-                        <button onclick="logoutUser()" class="w-full text-xs text-slate-500 hover:underline">Zaloguj na inne konto</button>
+                        <button onclick="logoutUser()" class="w-full text-xs text-slate-500 hover:text-slate-800 hover:underline pt-1">Zaloguj na inne konto</button>
                     </div>
                 `;
                 document.getElementById("unlock-form").onsubmit = (e) => {
@@ -739,32 +754,32 @@
 
             let badgeLabel = "UŻYTKOWNIK";
             let badgeDesc = "Standardowy dostęp (Kody 1–2)";
-            let badgeClass = "bg-slate-800 text-white border-2 border-slate-600 shadow-sm";
-            let bannerClass = "bg-slate-50 border-slate-200";
+            let badgeClass = "bg-slate-800 text-white border border-slate-700 shadow-xs";
+            let bannerClass = "bg-slate-100/90 border-slate-200";
             let badgeIcon = "user";
 
             if (isAdmin) {
                 badgeLabel = isRealRootAdmin ? "WŁAŚCICIEL SYSTEMU" : "ADMINISTRATOR";
                 badgeDesc = "Pełne uprawnienia + Kody 1–3 + Panel Staffu";
-                badgeClass = "bg-gradient-to-r from-rose-600 to-red-500 text-white border-2 border-rose-300 shadow-md shadow-rose-200";
-                bannerClass = "bg-rose-50/70 border-rose-200";
+                badgeClass = "bg-rose-600 text-white border border-rose-700 shadow-xs";
+                bannerClass = "bg-rose-50 border-rose-200";
                 badgeIcon = "crown";
             } else if (isMod) {
                 badgeLabel = "MODERATOR";
                 badgeDesc = "Moderacja społeczności + Kody 1–3 + Chat Staffu";
-                badgeClass = "bg-gradient-to-r from-amber-500 to-orange-500 text-white border-2 border-amber-200 shadow-md shadow-amber-200";
-                bannerClass = "bg-amber-50/70 border-amber-200";
+                badgeClass = "bg-amber-600 text-white border border-amber-700 shadow-xs";
+                bannerClass = "bg-amber-50 border-amber-200";
                 badgeIcon = "shield";
             } else if (isVip) {
                 badgeLabel = "VIP";
                 badgeDesc = "Rozszerzony dostęp + Odblokowany Kod 3";
-                badgeClass = "bg-gradient-to-r from-purple-600 to-indigo-600 text-white border-2 border-purple-300 shadow-md shadow-purple-200";
-                bannerClass = "bg-purple-50/70 border-purple-200";
+                badgeClass = "bg-purple-600 text-white border border-purple-700 shadow-xs";
+                bannerClass = "bg-purple-50 border-purple-200";
                 badgeIcon = "sparkles";
             }
 
             const themeColor = userProfile.theme_color || "#2563EB";
-            const bgColor = userProfile.bg_color || "#F8FAFC";
+            const bgColor = userProfile.bg_color || "#f4f6f9";
             const btnColor = userProfile.clear_btn_color || "#10B981";
             document.body.style.backgroundColor = bgColor;
 
@@ -793,55 +808,63 @@
             `).join("") || `<p class="text-xs text-slate-400">Brak komentarzy. Bądź pierwszy!</p>`;
 
             app.innerHTML = `
-                <header class="flex flex-wrap items-center justify-between gap-4 bg-white p-5 rounded-2xl shadow-sm border border-slate-200 mb-6">
-                    <div class="flex flex-wrap items-center gap-4">
-                        <div class="w-12 h-12 rounded-xl flex items-center justify-center text-white shadow shrink-0" style="background-color: ${themeColor}">
-                            <i data-lucide="atom" class="w-7 h-7"></i>
+                <header class="flex flex-wrap items-center justify-between gap-4 bg-white p-4 sm:p-5 rounded-xl shadow-sm border border-slate-200 border-t-4 mb-6" style="border-top-color: ${themeColor}">
+                    <div class="flex flex-wrap items-center gap-3.5">
+                        <div class="w-11 h-11 rounded-lg flex items-center justify-center text-white shadow-xs shrink-0" style="background-color: ${themeColor}">
+                            <i data-lucide="flask-conical" class="w-6 h-6"></i>
                         </div>
                         <div>
-                            <h1 class="text-2xl font-extrabold tracking-tight text-slate-900 leading-none mb-1.5">KODER</h1>
-                            <p class="text-xs text-slate-500">Konto: <span class="font-semibold text-slate-700">${userProfile.saved_nick || state.currentUser}</span> (<span class="font-mono">${state.currentUser}</span>)</p>
+                            <div class="flex items-center gap-2">
+                                <h1 class="text-xl sm:text-2xl font-extrabold tracking-tight text-slate-900 leading-none">KODER</h1>
+                                <span class="text-[11px] font-semibold px-2 py-0.5 rounded bg-slate-100 text-slate-600 border border-slate-200">v2.1</span>
+                            </div>
+                            <p class="text-xs text-slate-500 mt-1">Konto: <span class="font-semibold text-slate-800">${userProfile.saved_nick || state.currentUser}</span> (<span class="font-mono text-slate-600">${state.currentUser}</span>)</p>
                         </div>
 
-                        <div class="flex items-center gap-3 px-3.5 py-2 rounded-2xl border ${bannerClass}">
-                            <span class="inline-flex items-center gap-1.5 px-3 py-1 rounded-xl text-xs font-black tracking-wider uppercase ${badgeClass}">
+                        <div class="flex items-center gap-2.5 px-3 py-1.5 rounded-lg border ${bannerClass}">
+                            <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-md text-xs font-extrabold tracking-wider uppercase ${badgeClass}">
                                 <i data-lucide="${badgeIcon}" class="w-3.5 h-3.5"></i>
                                 ${badgeLabel}
                             </span>
-                            <span class="hidden sm:inline text-xs font-medium text-slate-600">${badgeDesc}</span>
+                            <span class="hidden md:inline text-xs font-medium text-slate-600">${badgeDesc}</span>
                         </div>
                     </div>
 
-                    <div class="flex flex-wrap items-center gap-3">
+                    <div class="flex flex-wrap items-center gap-2.5">
                         ${isRealAdmin ? `
-                            <select id="emulation-select" class="text-xs font-semibold bg-slate-100 border border-slate-300 rounded-xl px-3 py-2 outline-none">
+                            <select id="emulation-select" class="text-xs font-semibold bg-slate-50 hover:bg-slate-100 border border-slate-300 rounded-lg px-3 py-2 outline-none transition">
                                 ${["Właściciel/Admin (Domyślny)", "Moderator", "VIP", "Zwykły Użytkownik"].map(r =>
                                     `<option value="${r}" ${state.emulatedRole === r ? 'selected' : ''}>Podgląd: ${r}</option>`
                                 ).join("")}
                             </select>
                         ` : ''}
-                        <button onclick="logoutUser()" class="px-4 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 font-bold rounded-xl text-xs transition flex items-center gap-1.5">
-                            <i data-lucide="log-out" class="w-4 h-4"></i> Wyloguj
+                        <button onclick="logoutUser()" class="px-3.5 py-2 bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 font-bold rounded-lg text-xs transition flex items-center gap-1.5">
+                            <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Wyloguj
                         </button>
                     </div>
                 </header>
 
-                <div class="grid grid-cols-1 lg:grid-cols-12 gap-6">
-                    <div class="lg:col-span-7 space-y-6">
+                <div class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+                    <div class="lg:col-span-7 space-y-5">
                         ${isStaff ? `
-                            <div class="flex gap-2 bg-white p-1.5 rounded-2xl border border-slate-200 shadow-sm">
-                                <button onclick="switchMainTab('main')" class="flex-1 py-2 rounded-xl text-sm font-bold transition ${state.activeTab === 'main' ? 'text-white shadow' : 'text-slate-600 hover:bg-slate-100'}" style="${state.activeTab === 'main' ? `background-color:${themeColor}` : ''}">Panel Kodowania</button>
-                                <button onclick="switchMainTab('staff_chat')" class="flex-1 py-2 rounded-xl text-sm font-bold transition ${state.activeTab === 'staff_chat' ? 'text-white shadow' : 'text-slate-600 hover:bg-slate-100'}" style="${state.activeTab === 'staff_chat' ? `background-color:${themeColor}` : ''}">Prywatny Chat Staffu</button>
+                            <div class="flex gap-2 bg-white p-1.5 rounded-xl border border-slate-200 shadow-xs">
+                                <button onclick="switchMainTab('main')" class="flex-1 py-2 rounded-lg text-xs font-bold transition ${state.activeTab === 'main' ? 'text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'}" style="${state.activeTab === 'main' ? `background-color:${themeColor}` : ''}">Panel Kodowania</button>
+                                <button onclick="switchMainTab('staff_chat')" class="flex-1 py-2 rounded-lg text-xs font-bold transition ${state.activeTab === 'staff_chat' ? 'text-white shadow-xs' : 'text-slate-600 hover:bg-slate-100'}" style="${state.activeTab === 'staff_chat' ? `background-color:${themeColor}` : ''}">Prywatny Chat Staffu</button>
                             </div>
                         ` : ''}
 
                         ${state.activeTab === 'main' ? `
-                            <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-5">
+                            <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-5">
+                                <div class="border-b border-slate-100 pb-3">
+                                    <h2 class="text-base font-extrabold text-slate-900">Warsztat Kodowania i Dekodowania</h2>
+                                    <p class="text-xs text-slate-500">Wybierz protokół układu okresowego, kierunek operacji oraz wpisz treść.</p>
+                                </div>
+
                                 <div>
-                                    <label class="block text-xs font-bold uppercase text-slate-400 mb-2">1. Wybierz system szyfrowania</label>
-                                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2.5">
+                                    <label class="block text-xs font-bold uppercase text-slate-500 mb-2">1. Wybierz system szyfrowania</label>
+                                    <div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
                                         ${["Kod 1", "Kod 2", ...(hasKod3 ? ["Kod 3"] : [])].map(p => `
-                                            <button onclick="setProto('${p}')" class="py-2.5 px-4 rounded-xl font-bold text-sm border-2 transition ${state.proto === p ? 'text-white border-transparent shadow-md' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}" style="${state.proto === p ? `background-color:${themeColor}` : ''}">
+                                            <button onclick="setProto('${p}')" class="py-2 px-3.5 rounded-lg font-bold text-xs border transition ${state.proto === p ? 'text-white border-transparent shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}" style="${state.proto === p ? `background-color:${themeColor}` : ''}">
                                                 ${p} ${p === 'Kod 3' ? '✨' : ''}
                                             </button>
                                         `).join("")}
@@ -849,10 +872,10 @@
                                 </div>
 
                                 <div>
-                                    <label class="block text-xs font-bold uppercase text-slate-400 mb-2">2. Wybierz operację</label>
-                                    <div class="grid grid-cols-2 gap-2.5">
+                                    <label class="block text-xs font-bold uppercase text-slate-500 mb-2">2. Wybierz operację</label>
+                                    <div class="grid grid-cols-2 gap-2">
                                         ${["Koduj", "Odkoduj"].map(m => `
-                                            <button onclick="setMode('${m}')" class="py-2.5 px-4 rounded-xl font-bold text-sm border-2 transition ${state.mode === m ? 'text-white border-transparent shadow-md' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}" style="${state.mode === m ? `background-color:${themeColor}` : ''}">
+                                            <button onclick="setMode('${m}')" class="py-2 px-3.5 rounded-lg font-bold text-xs border transition ${state.mode === m ? 'text-white border-transparent shadow-xs' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}" style="${state.mode === m ? `background-color:${themeColor}` : ''}">
                                                 ${m}
                                             </button>
                                         `).join("")}
@@ -860,82 +883,82 @@
                                 </div>
 
                                 <div>
-                                    <label class="block text-xs font-bold uppercase text-slate-400 mb-2">3. Wprowadź tekst lub kod</label>
+                                    <label class="block text-xs font-bold uppercase text-slate-500 mb-2">3. Wprowadź tekst lub kod</label>
                                     <div class="flex gap-2">
-                                        <input type="text" id="encoder-input" placeholder="${state.mode === 'Koduj' ? 'Np. Tajna wiadomość...' : 'Np. 15 8 7₁ ...'}" class="flex-1 px-4 py-3 rounded-xl border border-slate-300 focus:ring-2 outline-none text-base font-medium">
-                                        <button onclick="processEncoder()" class="px-6 py-3 rounded-xl font-bold text-white shadow-md transition hover:opacity-90" style="background-color: ${btnColor}">
+                                        <input type="text" id="encoder-input" placeholder="${state.mode === 'Koduj' ? 'Np. Tajna wiadomość...' : 'Np. 15 8 7₁ ...'}" class="flex-1 px-3.5 py-2.5 rounded-lg border border-slate-300 focus:ring-2 focus:ring-blue-500 focus:border-blue-500 outline-none text-sm font-medium">
+                                        <button onclick="processEncoder()" class="px-5 py-2.5 rounded-lg font-bold text-white shadow-xs transition hover:opacity-95 text-sm" style="background-color: ${btnColor}">
                                             Wykonaj
                                         </button>
                                     </div>
                                 </div>
 
                                 ${state.lastOutput ? `
-                                    <div class="p-4 bg-slate-900 text-white rounded-2xl space-y-2">
+                                    <div class="p-4 bg-slate-900 text-white rounded-xl border border-slate-800 space-y-2">
                                         <div class="flex justify-between items-center">
-                                            <span class="text-xs uppercase tracking-wider text-slate-400 font-bold">Wynik operacji (${state.proto}):</span>
-                                            <button onclick="copyText('${state.lastOutput.replace(/'/g, "\\'")}')" class="px-3 py-1 bg-white/10 hover:bg-white/20 rounded-lg text-xs font-semibold flex items-center gap-1.5 transition">
+                                            <span class="text-[11px] uppercase tracking-wider text-slate-400 font-bold">Wynik operacji (${state.proto} • ${state.mode}):</span>
+                                            <button onclick="copyText('${state.lastOutput.replace(/'/g, "\\'")}')" class="px-2.5 py-1 bg-white/10 hover:bg-white/20 rounded-md text-xs font-semibold flex items-center gap-1.5 transition">
                                                 <i data-lucide="copy" class="w-3.5 h-3.5"></i> Kopiuj wynik
                                             </button>
                                         </div>
-                                        <div class="text-xl sm:text-2xl font-bold tracking-wide break-all font-mono text-emerald-400">${state.lastOutput}</div>
+                                        <div class="text-lg sm:text-xl font-bold tracking-wide break-all font-mono text-emerald-400">${state.lastOutput}</div>
                                     </div>
                                 ` : ''}
                             </div>
                         ` : renderStaffChatSection(btnColor)}
 
-                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
-                            <div class="flex items-center gap-2">
-                                <i data-lucide="megaphone" class="w-5 h-5 text-blue-600"></i>
-                                <h2 class="font-bold text-lg text-slate-900">Tablica Ogłoszeń</h2>
+                        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3.5">
+                            <div class="flex items-center gap-2 border-b border-slate-100 pb-2.5">
+                                <i data-lucide="megaphone" class="w-4 h-4 text-blue-600"></i>
+                                <h2 class="font-bold text-base text-slate-900">Tablica Ogłoszeń</h2>
                             </div>
-                            <div class="p-4 rounded-xl border-l-4 border-blue-500" style="background-color: ${annBg}; font-family: ${annFont}; font-size: ${annSize}px; color: #0f172a;">
+                            <div class="p-3.5 rounded-lg border-l-4 border-blue-600" style="background-color: ${annBg}; font-family: ${annFont}; font-size: ${annSize}px; color: #0f172a;">
                                 ${state.store.announcement}
                             </div>
 
                             ${isStaff ? `
-                                <details class="pt-2">
+                                <details class="pt-1">
                                     <summary class="text-xs font-bold text-slate-500 cursor-pointer hover:text-slate-800">Edytuj ogłoszenie (Kadra)</summary>
-                                    <div class="mt-3 space-y-3 p-4 bg-slate-50 rounded-xl border border-slate-200">
-                                        <textarea id="ann-text-input" rows="2" class="w-full p-2.5 border rounded-xl text-sm">${state.store.announcement}</textarea>
-                                        <div class="flex flex-wrap gap-3 items-center">
-                                            <select id="ann-font-input" class="px-3 py-1.5 border rounded-lg text-xs bg-white">
+                                    <div class="mt-3 space-y-3 p-3.5 bg-slate-50 rounded-lg border border-slate-200">
+                                        <textarea id="ann-text-input" rows="2" class="w-full p-2.5 border border-slate-300 rounded-lg text-xs outline-none focus:border-blue-500">${state.store.announcement}</textarea>
+                                        <div class="flex flex-wrap gap-2.5 items-center">
+                                            <select id="ann-font-input" class="px-2.5 py-1.5 border border-slate-300 rounded-lg text-xs bg-white">
                                                 <option value="sans-serif" ${annFont === 'sans-serif' ? 'selected' : ''}>Bezszeryfowa</option>
                                                 <option value="serif" ${annFont === 'serif' ? 'selected' : ''}>Szeryfowa</option>
                                                 <option value="monospace" ${annFont === 'monospace' ? 'selected' : ''}>Monospace</option>
                                             </select>
-                                            <input type="number" id="ann-size-input" min="12" max="32" value="${annSize}" class="w-20 px-2.5 py-1.5 border rounded-lg text-xs">
-                                            <input type="color" id="ann-bg-input" value="${annBg}" class="w-10 h-8 rounded cursor-pointer">
-                                            <button onclick="saveAnnouncement()" class="px-4 py-1.5 bg-blue-600 text-white text-xs font-bold rounded-lg ml-auto">Zapisz ogłoszenie</button>
+                                            <input type="number" id="ann-size-input" min="12" max="32" value="${annSize}" class="w-20 px-2 py-1.5 border border-slate-300 rounded-lg text-xs">
+                                            <input type="color" id="ann-bg-input" value="${annBg}" class="w-9 h-8 rounded cursor-pointer border border-slate-300">
+                                            <button onclick="saveAnnouncement()" class="px-3.5 py-1.5 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg ml-auto transition">Zapisz ogłoszenie</button>
                                         </div>
                                     </div>
                                 </details>
                             ` : ''}
                         </div>
 
-                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
-                            <div class="flex flex-wrap items-center justify-between gap-4">
-                                <h2 class="font-bold text-lg text-slate-900">Społeczność i Opinie</h2>
-                                <button onclick="toggleLike()" class="px-4 py-2 rounded-xl font-bold text-xs flex items-center gap-2 transition ${userProfile.has_liked ? 'bg-rose-100 text-rose-600' : 'bg-slate-100 text-slate-700 hover:bg-slate-200'}">
-                                    <i data-lucide="heart" class="w-4 h-4 ${userProfile.has_liked ? 'fill-rose-600' : ''}"></i>
+                        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+                            <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-100 pb-3">
+                                <h2 class="font-bold text-base text-slate-900">Społeczność i Opinie</h2>
+                                <button onclick="toggleLike()" class="px-3.5 py-1.5 rounded-lg font-bold text-xs flex items-center gap-1.5 border transition ${userProfile.has_liked ? 'bg-rose-50 text-rose-600 border-rose-200' : 'bg-slate-50 text-slate-700 border-slate-200 hover:bg-slate-100'}">
+                                    <i data-lucide="heart" class="w-3.5 h-3.5 ${userProfile.has_liked ? 'fill-rose-600' : ''}"></i>
                                     ${userProfile.has_liked ? 'Polubiono' : 'Polub stronę'} (${state.store.likes || 0})
                                 </button>
                             </div>
 
                             <form id="comment-form" class="flex gap-2">
-                                <input type="text" id="comment-input" placeholder="Napisz komentarz o stronie..." class="flex-1 px-4 py-2.5 rounded-xl border border-slate-300 text-sm outline-none focus:ring-2 focus:ring-blue-500">
-                                <button type="submit" class="px-5 py-2.5 rounded-xl font-bold text-white text-sm" style="background-color: ${btnColor}">Dodaj</button>
+                                <input type="text" id="comment-input" placeholder="Napisz komentarz o stronie..." class="flex-1 px-3.5 py-2 rounded-lg border border-slate-300 text-xs outline-none focus:ring-2 focus:ring-blue-500">
+                                <button type="submit" class="px-4 py-2 rounded-lg font-bold text-white text-xs shadow-xs" style="background-color: ${btnColor}">Dodaj</button>
                             </form>
 
-                            <div class="space-y-2.5 max-h-64 overflow-y-auto">
+                            <div class="space-y-2 max-h-64 overflow-y-auto">
                                 ${commentsHtml}
                             </div>
                         </div>
                     </div>
 
-                    <div class="lg:col-span-5 space-y-6">
-                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-3">
-                            <div class="flex items-center justify-between">
-                                <h2 class="font-bold text-base text-slate-900 flex items-center gap-2">
+                    <div class="lg:col-span-5 space-y-5">
+                        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
+                            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                                <h2 class="font-bold text-sm text-slate-900 flex items-center gap-2">
                                     <i data-lucide="history" class="w-4 h-4 text-slate-500"></i> Historia operacji
                                 </h2>
                                 <button onclick="clearHistory()" class="text-xs text-rose-600 hover:underline font-semibold">Wyczyść</button>
@@ -945,67 +968,67 @@
                             </div>
                         </div>
 
-                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-3">
-                            <div class="flex items-center justify-between">
-                                <h2 class="font-bold text-base text-slate-900 flex items-center gap-2">
+                        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
+                            <div class="flex items-center justify-between border-b border-slate-100 pb-2.5">
+                                <h2 class="font-bold text-sm text-slate-900 flex items-center gap-2">
                                     <i data-lucide="notebook-pen" class="w-4 h-4 text-slate-500"></i> Prywatny Notatnik
                                 </h2>
-                                <span class="text-[11px] text-emerald-600 font-semibold">Auto-zapis</span>
+                                <span class="text-[11px] text-emerald-700 bg-emerald-50 border border-emerald-200 px-2 py-0.5 rounded font-semibold">Auto-zapis</span>
                             </div>
-                            <textarea id="notepad-area" rows="4" placeholder="Zapisz swoje notatki lub tajne kody..." class="w-full p-3 rounded-xl border border-slate-200 bg-amber-50/30 text-sm outline-none focus:border-blue-400">${userProfile.notepad || ''}</textarea>
+                            <textarea id="notepad-area" rows="4" placeholder="Zapisz swoje notatki lub tajne kody..." class="w-full p-3 rounded-lg border border-slate-200 bg-amber-50/40 text-xs outline-none focus:border-blue-400">${userProfile.notepad || ''}</textarea>
                         </div>
 
-                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
+                        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-3">
                             <div class="flex items-center justify-between">
-                                <h2 class="font-bold text-base text-slate-900 flex items-center gap-2">
+                                <h2 class="font-bold text-sm text-slate-900 flex items-center gap-2">
                                     <i data-lucide="life-buoy" class="w-4 h-4 text-blue-600"></i> Centrum Pomocy (Support)
                                 </h2>
-                                <button onclick="toggleSupport()" class="text-xs font-bold px-3 py-1 bg-blue-50 text-blue-600 rounded-lg">
+                                <button onclick="toggleSupport()" class="text-xs font-bold px-3 py-1 bg-blue-50 hover:bg-blue-100 text-blue-700 border border-blue-200 rounded-lg transition">
                                     ${state.supportOpen ? 'Zwiń' : 'Otwórz'}
                                 </button>
                             </div>
                             ${state.supportOpen ? renderSupportSection(isStaff, btnColor) : `<p class="text-xs text-slate-400">Kliknij „Otwórz”, aby skontaktować się z administracją.</p>`}
                         </div>
 
-                        <div class="bg-white p-6 rounded-2xl shadow-sm border border-slate-200 space-y-4">
-                            <h2 class="font-bold text-base text-slate-900 flex items-center gap-2">
+                        <div class="bg-white p-5 rounded-xl shadow-sm border border-slate-200 space-y-4">
+                            <h2 class="font-bold text-sm text-slate-900 flex items-center gap-2 border-b border-slate-100 pb-2.5">
                                 <i data-lucide="settings" class="w-4 h-4 text-slate-500"></i> Ustawienia Konta i Wyglądu
                             </h2>
 
-                            <div class="p-3 bg-slate-50 rounded-xl border border-slate-200 text-xs space-y-1">
+                            <div class="p-3 bg-slate-50 rounded-lg border border-slate-200 text-xs space-y-1">
                                 <div class="text-slate-500">Twój osobisty Kod Bezpieczeństwa (do resetu hasła):</div>
-                                <div class="font-mono text-base font-extrabold text-indigo-600 select-all">${mySecCode}</div>
+                                <div class="font-mono text-sm font-extrabold text-indigo-600 select-all">${mySecCode}</div>
                             </div>
 
-                            <div class="space-y-2">
-                                <label class="block text-xs font-bold text-slate-500">Twój podpis (Nick)</label>
+                            <div class="space-y-1.5">
+                                <label class="block text-xs font-bold text-slate-600">Twój podpis (Nick)</label>
                                 <div class="flex gap-2">
-                                    <input type="text" id="nick-input" value="${userProfile.saved_nick || ''}" class="flex-1 px-3 py-2 border rounded-xl text-sm">
-                                    <button onclick="updateNick()" class="px-4 py-2 bg-slate-800 text-white text-xs font-bold rounded-xl">Zapisz</button>
+                                    <input type="text" id="nick-input" value="${userProfile.saved_nick || ''}" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:border-blue-500">
+                                    <button onclick="updateNick()" class="px-3.5 py-2 bg-slate-800 hover:bg-slate-900 text-white text-xs font-bold rounded-lg transition">Zapisz</button>
                                 </div>
                             </div>
 
-                            <div class="space-y-2">
-                                <label class="block text-xs font-bold text-slate-500">Hasło konta</label>
+                            <div class="space-y-1.5">
+                                <label class="block text-xs font-bold text-slate-600">Hasło konta</label>
                                 <div class="flex gap-2">
-                                    <input type="password" id="new-pass-input" placeholder="${userProfile.password ? 'Zmień hasło...' : 'Ustaw nowe hasło...'}" class="flex-1 px-3 py-2 border rounded-xl text-sm">
-                                    <button onclick="updatePassword()" class="px-4 py-2 bg-blue-600 text-white text-xs font-bold rounded-xl">Ustaw</button>
-                                    ${userProfile.password ? `<button onclick="removePassword()" class="px-3 py-2 bg-rose-100 text-rose-600 text-xs font-bold rounded-xl">Usuń</button>` : ''}
+                                    <input type="password" id="new-pass-input" placeholder="${userProfile.password ? 'Zmień hasło...' : 'Ustaw nowe hasło...'}" class="flex-1 px-3 py-2 border border-slate-300 rounded-lg text-xs outline-none focus:border-blue-500">
+                                    <button onclick="updatePassword()" class="px-3.5 py-2 bg-blue-600 hover:bg-blue-700 text-white text-xs font-bold rounded-lg transition">Ustaw</button>
+                                    ${userProfile.password ? `<button onclick="removePassword()" class="px-3 py-2 bg-rose-50 hover:bg-rose-100 text-rose-600 border border-rose-200 text-xs font-bold rounded-lg transition">Usuń</button>` : ''}
                                 </div>
                             </div>
 
-                            <div class="grid grid-cols-3 gap-2 pt-2">
+                            <div class="grid grid-cols-3 gap-2 pt-1">
                                 <div>
                                     <label class="block text-[11px] font-semibold text-slate-500 mb-1">Akcent</label>
-                                    <input type="color" id="pick-theme" value="${themeColor}" class="w-full h-9 rounded-lg cursor-pointer">
+                                    <input type="color" id="pick-theme" value="${themeColor}" class="w-full h-8 rounded cursor-pointer border border-slate-300">
                                 </div>
                                 <div>
                                     <label class="block text-[11px] font-semibold text-slate-500 mb-1">Tło</label>
-                                    <input type="color" id="pick-bg" value="${bgColor}" class="w-full h-9 rounded-lg cursor-pointer">
+                                    <input type="color" id="pick-bg" value="${bgColor}" class="w-full h-8 rounded cursor-pointer border border-slate-300">
                                 </div>
                                 <div>
                                     <label class="block text-[11px] font-semibold text-slate-500 mb-1">Przyciski</label>
-                                    <input type="color" id="pick-btn" value="${btnColor}" class="w-full h-9 rounded-lg cursor-pointer">
+                                    <input type="color" id="pick-btn" value="${btnColor}" class="w-full h-8 rounded cursor-pointer border border-slate-300">
                                 </div>
                             </div>
                         </div>
