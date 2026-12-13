@@ -503,6 +503,8 @@
       try {
         return JSON.parse(localStorage.getItem("koder_device_mirror_v1") || "null") || {
           accounts: {},
+          deletedAccountCodes: [],
+          deletedAccountIds: [],
           comments: [],
           likes: {},
           announcement: "",
@@ -511,8 +513,46 @@
           recoveryCodes: {}
         };
       } catch {
-        return { accounts: {}, comments: [], likes: {}, announcement: "", staffMessages: [], supportThreads: [], recoveryCodes: {} };
+        return {
+          accounts: {},
+          deletedAccountCodes: [],
+          deletedAccountIds: [],
+          comments: [],
+          likes: {},
+          announcement: "",
+          staffMessages: [],
+          supportThreads: [],
+          recoveryCodes: {}
+        };
       }
+    }
+
+    function saveLocalCloudMirror(mirror) {
+      const normalizedMirror = {
+        accounts: mirror?.accounts || {},
+        deletedAccountCodes: Array.from(new Set((mirror?.deletedAccountCodes || []).map(code => normalizeAccountCode(code)).filter(Boolean))),
+        deletedAccountIds: Array.from(new Set((mirror?.deletedAccountIds || []).filter(Boolean))),
+        comments: mirror?.comments || [],
+        likes: mirror?.likes || {},
+        announcement: mirror?.announcement || "",
+        staffMessages: mirror?.staffMessages || [],
+        supportThreads: mirror?.supportThreads || [],
+        recoveryCodes: mirror?.recoveryCodes || {}
+      };
+      localStorage.setItem("koder_device_mirror_v1", JSON.stringify(normalizedMirror));
+    }
+
+    function isAccountMarkedDeleted(account, mirror = getLocalCloudMirror()) {
+      if (!account) return false;
+      const deletedCodes = new Set((mirror?.deletedAccountCodes || []).map(code => normalizeAccountCode(code)).filter(Boolean));
+      const deletedIds = new Set((mirror?.deletedAccountIds || []).filter(Boolean));
+      const normCode = normalizeAccountCode(account.account_code || account.normalized_code || "");
+      return Boolean((normCode && deletedCodes.has(normCode)) || (account.id && deletedIds.has(account.id)));
+    }
+
+    function filterActiveAccounts(accounts, mirror = getLocalCloudMirror()) {
+      return (accounts || []).filter(account => !isAccountMarkedDeleted(account, mirror));
+    }
     }
 
     function saveLocalCloudMirror(mirror) {
@@ -791,7 +831,7 @@
       await seedBuiltinTestAccounts();
       const mirror = getLocalCloudMirror();
       const acc = mirror.accounts[normalized];
-      if (!acc) throw new Error("invalid_credentials");
+      if (!acc || isAccountMarkedDeleted(acc, mirror)) throw new Error("invalid_credentials");
       if (acc.expires_at && Date.parse(acc.expires_at) <= Date.now()) {
         delete mirror.accounts[normalized];
         saveLocalCloudMirror(mirror);
@@ -1138,10 +1178,10 @@
         }
         if (action === "list_accounts") {
           const mirror = getLocalCloudMirror();
-          const localAccounts = Object.values(mirror.accounts || {});
+          const localAccounts = filterActiveAccounts(Object.values(mirror.accounts || {}), mirror);
           if (supabaseClient && !["system-admin2", "system-kody"].includes(authProfile?.id)) {
             const { data } = await supabaseClient.from("profiles").select("*").order("created_at", { ascending: false });
-            const cloudAccounts = data || [];
+            const cloudAccounts = filterActiveAccounts(data || [], mirror);
             const merged = new Map(localAccounts.map(a => [normalizeAccountCode(a.account_code), a]));
             cloudAccounts.forEach(a => merged.set(normalizeAccountCode(a.account_code), a));
             return { accounts: Array.from(merged.values()) };
@@ -1206,22 +1246,49 @@
         }
         if (action === "delete_account") {
           if (payload.targetId === authProfile?.id) throw new Error("cannot_delete_self");
+          const mirror = getLocalCloudMirror();
+          mirror.accounts = mirror.accounts || {};
+          mirror.deletedAccountCodes = mirror.deletedAccountCodes || [];
+          mirror.deletedAccountIds = mirror.deletedAccountIds || [];
+          mirror.recoveryCodes = mirror.recoveryCodes || {};
+
+          const entry = Object.entries(mirror.accounts).find(([, a]) => a.id === payload.targetId);
+          let targetAccount = entry ? entry[1] : null;
+
+          if (!targetAccount && supabaseClient && !["system-admin2", "system-kody"].includes(authProfile?.id)) {
+            const { data: cloudTarget } = await supabaseClient
+              .from("profiles")
+              .select("*")
+              .eq("id", payload.targetId)
+              .maybeSingle();
+            targetAccount = cloudTarget || null;
+          }
+
+          if (!targetAccount) throw new Error("invalid_target");
+          if (effectiveRole() !== "admin2" && targetAccount.account_code !== payload.confirmAccountCode) {
+            throw new Error("confirmation_mismatch");
+          }
+
           if (supabaseClient && !["system-admin2", "system-kody"].includes(authProfile?.id)) {
             try {
-              const { error } = await supabaseClient
-                .from("profiles")
-                .delete()
-                .eq("id", payload.targetId);
-              if (!error) return { ok: true };
+              await supabaseClient.from("profiles").delete().eq("id", payload.targetId);
             } catch (err) {
-              console.warn("Usuwanie konta w chmurze nie powiodło się, usuwam z magazynu lokalnego:", err);
+              console.warn("Usuwanie konta w chmurze nie powiodło się, zapisuję usunięcie lokalnie:", err);
             }
           }
-          const mirror = getLocalCloudMirror();
-          const entry = Object.entries(mirror.accounts || {}).find(([, a]) => a.id === payload.targetId);
-          if (!entry) throw new Error("invalid_target");
-          if (effectiveRole() !== "admin2" && entry[1].account_code !== payload.confirmAccountCode) throw new Error("confirmation_mismatch");
-          delete mirror.accounts[entry[0]];
+
+          if (entry) {
+            delete mirror.accounts[entry[0]];
+          }
+          const normCode = normalizeAccountCode(targetAccount.account_code || targetAccount.normalized_code || "");
+          if (normCode) {
+            delete mirror.accounts[normCode];
+            mirror.deletedAccountCodes.push(normCode);
+          }
+          if (targetAccount.id) {
+            mirror.deletedAccountIds.push(targetAccount.id);
+            delete mirror.recoveryCodes[targetAccount.id];
+          }
           saveLocalCloudMirror(mirror);
           return { ok: true };
         }
@@ -1231,10 +1298,10 @@
         if (effectiveRole() !== "kody") throw new Error("forbidden");
         if (action === "list_accounts") {
           const mirror = getLocalCloudMirror();
-          const localAccounts = Object.values(mirror.accounts || {});
+          const localAccounts = filterActiveAccounts(Object.values(mirror.accounts || {}), mirror);
           if (supabaseClient && !["system-admin2", "system-kody"].includes(authProfile?.id)) {
             const { data } = await supabaseClient.from("profiles").select("*").order("created_at", { ascending: false });
-            const cloudAccounts = data || [];
+            const cloudAccounts = filterActiveAccounts(data || [], mirror);
             const merged = new Map(localAccounts.map(a => [normalizeAccountCode(a.account_code), a]));
             cloudAccounts.forEach(a => merged.set(normalizeAccountCode(a.account_code), a));
             return { accounts: Array.from(merged.values()) };
