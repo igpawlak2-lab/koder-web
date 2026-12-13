@@ -318,7 +318,11 @@
     let admin2Verified = false;
     let kodyVerified = false;
     let pendingEmergencyAccountCode = "";
-    resetExistingAccountData();
+    try {
+      resetExistingAccountData();
+    } catch (error) {
+      console.warn("Pominięto reset starszych danych z powodu błędu:", error);
+    }
     const state = loadState();
     let activeTab = "koder";
     let selectedProtocol = 1;
@@ -2148,15 +2152,23 @@ create table if not exists public.recovery_codes (
       notify(messages[error?.message]||"Operacja nie powiodła się. Sprawdź konfigurację serwera i spróbuj ponownie.","error");
     }
     async function initializeApp() {
-      sessionStorage.removeItem(SESSION_KEY);
-      await seedBuiltinTestAccounts();
+      try {
+        sessionStorage.removeItem(SESSION_KEY);
+      } catch {}
+      try {
+        await seedBuiltinTestAccounts();
+      } catch (error) {
+        console.warn("Błąd inicjalizacji kont testowych:", error);
+      }
       render();
       window.addEventListener("koder-auth-error",event=>reportApiError(event.detail));
       try {
         await initializeSupabaseApp(handleProfileChange);
         if(!authProfile)await loadPublicData();
-        render();
-      } catch(error) { reportApiError(error); }
+      } catch(error) {
+        console.warn("Tryb awaryjny uruchamiania aplikacji:", error);
+      }
+      render();
     }
     initializeApp();
   </script>
