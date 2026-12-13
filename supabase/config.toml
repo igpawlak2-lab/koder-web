@@ -1,0 +1,13 @@
+project_id = "addpzzoasrzcdymlzicp"
+
+[auth]
+enable_signup = false
+
+[functions.account-signup]
+verify_jwt = false
+
+[functions.account-login]
+verify_jwt = false
+
+[functions.account-recovery]
+verify_jwt = false

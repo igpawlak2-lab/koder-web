@@ -218,11 +218,25 @@
   <div id="overlay-root"></div>
   <div id="toast-root" aria-live="polite"></div>
 
-  <script>
+  <script type="module">
+    import {
+      callKoderFunction,
+      callPrivilegedKoderFunction,
+      getKoderProfile,
+      initializeSupabaseApp,
+      isSupabaseConfigured,
+      loadPublicKoderData,
+      migrateLegacyProfile,
+      recoverAccount,
+      signInWithAccountCode,
+      signOutKoder,
+      signUpWithAccountCode,
+      updateOwnProfile
+    } from "./supabase-app.js";
     "use strict";
     const STORAGE_KEY = "koder_app_v1";
     const SESSION_KEY = "koder_session";
-    const TEST_ACCOUNT_TTL = 20 * 60 * 1000;
+    const RESERVED_ACCOUNT_CODES = Object.freeze(["admin2","kody"]);
     const VISUAL_PRESETS = {
       jasna: { theme:"#2563EB", background:"#f4f6f9", button:"#10B981", buttonText:"#071510" },
       ciemna: { theme:"#38BDF8", background:"#0b1120", button:"#10B981", buttonText:"#071510" },
@@ -247,6 +261,16 @@
 
     const SUPER = { "0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹" };
     const SUB = { "0":"₀","1":"₁","2":"₂","3":"₃","4":"₄","5":"₅","6":"₆","7":"₇","8":"₈","9":"₉" };
+    let legacyProfiles = [];
+    let authProfile = null;
+    let remoteData = { history:[], notepad:"" };
+    let communityLiked = false;
+    let likeCount = 0;
+    let adminAccounts = [];
+    let recoveryAccounts = [];
+    let recoveryCodes = [];
+    let selectedRecoveryAccount = null;
+    let appDataLoaded = false;
     const state = loadState();
     let activeTab = "koder";
     let selectedProtocol = 1;
@@ -256,9 +280,8 @@
 
     function defaultState() {
       return {
-        users: [], comments: [], staffMessages: [], supportMessages: [], announcement: "",
+        comments: [], staffMessages: [], supportMessages: [], announcement:"",
         preferences: { background:"midnight", visualPreset:"ciemna", themeColor:"#38BDF8", backgroundColor:"#0b1120", button:"#10B981" },
-        loginEvents: [], roleEmulation: null
       };
     }
     function loadState() {
@@ -268,6 +291,14 @@
         const defaults = defaultState();
         const savedPreferences = saved.preferences || {};
         const preferences = { ...defaults.preferences, ...savedPreferences };
+        legacyProfiles = Array.isArray(saved.users) ? saved.users.map(user => ({
+          accountCode: user?.accountCode || user?.email || "",
+          displayName: user?.name || "",
+          visualPreset: user?.visual_preset || "ciemna",
+          themeColor: user?.theme_color || VISUAL_PRESETS.ciemna.theme,
+          backgroundColor: user?.bg_color || VISUAL_PRESETS.ciemna.background,
+          buttonColor: user?.clear_btn_color || VISUAL_PRESETS.ciemna.button
+        })).filter(user => user.accountCode && user.displayName) : [];
         if (!Object.prototype.hasOwnProperty.call(savedPreferences,"visualPreset")) {
           preferences.visualPreset = BACKGROUND_PRESETS[savedPreferences.background] || defaults.preferences.visualPreset;
         }
@@ -275,28 +306,33 @@
         if (!Object.prototype.hasOwnProperty.call(savedPreferences,"themeColor")) preferences.themeColor = preset.theme;
         if (!Object.prototype.hasOwnProperty.call(savedPreferences,"backgroundColor")) preferences.backgroundColor = preset.background;
         if (!Object.prototype.hasOwnProperty.call(savedPreferences,"button")) preferences.button = preset.button;
-        return { ...defaults, ...saved, preferences };
+        if (!/^#[0-9a-f]{6}$/i.test(preferences.themeColor)) preferences.themeColor = preset.theme;
+        if (!/^#[0-9a-f]{6}$/i.test(preferences.backgroundColor)) preferences.backgroundColor = preset.background;
+        if (!/^#[0-9a-f]{6}$/i.test(preferences.button)) preferences.button = preset.button;
+        return { ...defaults, preferences };
       } catch (error) {
         console.error("Nie udało się odczytać danych KODER:", error);
         return defaultState();
       }
     }
     function saveState() {
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); }
+      try { localStorage.setItem(STORAGE_KEY, JSON.stringify({ preferences:state.preferences })); }
       catch (error) { notify("Nie udało się zapisać danych w tej przeglądarce."); console.error(error); }
     }
-    const currentUser = () => {
-      const id = sessionStorage.getItem(SESSION_KEY);
-      const user = state.users.find(item => item.id === id);
-      if (user && user.testExpiresAt && user.testExpiresAt < Date.now()) {
-        sessionStorage.removeItem(SESSION_KEY);
-        return null;
-      }
-      return user || null;
-    };
-    const effectiveRole = () => state.roleEmulation || currentUser()?.role || "gość";
-    const isAdmin = () => ["admin","admin2"].includes(effectiveRole());
-    const isStaff = () => ["admin","admin2","moderator"].includes(effectiveRole());
+    const currentUser = () => authProfile ? {
+      ...authProfile,
+      name:authProfile.display_name,
+      accountCode:authProfile.account_code,
+      role:authProfile.role,
+      history:remoteData.history || [],
+      notepad:remoteData.notepad || "",
+      bg_color:authProfile.background_color,
+      clear_btn_color:authProfile.button_color
+    } : null;
+    const effectiveRole = () => authProfile?.role || "gość";
+    const isAdmin = () => ["owner","admin2"].includes(effectiveRole());
+    const isStaff = () => ["owner","admin2","moderator"].includes(effectiveRole());
+    const isVip = () => ["owner","admin2","vip"].includes(effectiveRole());
     const id = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
     const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[char]));
     const normalizeText = value => value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/J/g,"I").replace(/[^A-Z\s]/g,"").replace(/\s/g," ");
@@ -376,6 +412,10 @@
     function normalizeAccountCode(value) {
       return String(value || "").normalize("NFC").trim().toLocaleLowerCase("pl-PL");
     }
+    function isReservedAccountCode(value) {
+      const normalizedCode = normalizeAccountCode(value);
+      return RESERVED_ACCOUNT_CODES.some(code => normalizeAccountCode(code) === normalizedCode);
+    }
     function getAccountIdentifier(user) {
       return user?.accountCode || user?.email || "";
     }
@@ -402,16 +442,20 @@
       document.body.style.setProperty("--button-text",visual.palette.buttonText);
       document.body.style.backgroundColor = visual.background;
     }
-    function setVisualPreset(presetName) {
+    async function setVisualPreset(presetName) {
       const palette = VISUAL_PRESETS[presetName];
       if (!palette) return;
       const user = currentUser();
       const background = PRESET_BACKGROUNDS[presetName];
       if (user) {
-        user.visual_preset = presetName;
-        user.theme_color = palette.theme;
-        user.bg_color = palette.background;
-        user.clear_btn_color = palette.button;
+        try {
+          authProfile = await updateOwnProfile({
+            visual_preset:presetName,
+            theme_color:palette.theme,
+            background_color:palette.background,
+            button_color:palette.button
+          });
+        } catch (error) { return reportApiError(error); }
       } else {
         state.preferences.visualPreset = presetName;
         state.preferences.background = background;
@@ -423,10 +467,13 @@
       render();
       notify(`Zastosowano motyw: ${presetName}.`);
     }
-    function updateVisualColor(field, value) {
+    async function updateVisualColor(field, value) {
       const user = currentUser();
-      const profileField = { themeColor:"theme_color", backgroundColor:"bg_color", button:"clear_btn_color" }[field];
-      if (user) user[profileField] = value;
+      const profileField = { themeColor:"theme_color", backgroundColor:"background_color", button:"button_color" }[field];
+      if (user) {
+        try { authProfile = await updateOwnProfile({ [profileField]:value }); }
+        catch (error) { return reportApiError(error); }
+      }
       else state.preferences[field] = value;
       saveState();
       applyPreferences();
@@ -437,7 +484,7 @@
       const user = currentUser();
       const name = user?.name || "Gość";
       const role = effectiveRole();
-      const liked = user && state.comments.some(item=>item.type==="like"&&item.userId===user.id);
+      const liked = user && communityLiked;
       const navItems = [
         ["koder","scan-text","KODER"], ["historia","history","Historia"], ["notatnik","notebook-pen","Notatnik"],
         ["spolecznosc","users-round","Społeczność"], ["wsparcie","life-buoy","Centrum pomocy"], ["ustawienia","settings-2","Ustawienia"]
@@ -451,7 +498,7 @@
               <div class="brand-mark">K.</div><div><div style="font-size:15px;font-weight:800;letter-spacing:.08em;">KODER</div><div class="muted" style="font-size:10px;margin-top:3px;">CHEMICZNY SZYFR</div></div>
             </div>
             <div class="eyebrow" style="padding:0 12px 10px;">Menu główne</div>
-            <nav style="display:grid;gap:3px;">${sidebarNav}${role==="VIP"||isAdmin()?`<button class="nav-item ${activeTab==="vip"?"active":""}" data-tab="vip">${icon("crown",17)}<span>Pracownia VIP</span></button>`:""}</nav>
+            <nav style="display:grid;gap:3px;">${sidebarNav}${isVip()?`<button class="nav-item ${activeTab==="vip"?"active":""}" data-tab="vip">${icon("crown",17)}<span>Pracownia VIP</span></button>`:""}${role==="kody"?`<button class="nav-item ${activeTab==="recovery-admin"?"active":""}" data-tab="recovery-admin">${icon("key-round",17)}<span>Kody odzyskiwania</span></button>`:""}</nav>
             ${isStaff()?`<div class="eyebrow" style="padding:25px 12px 10px;">Panel zespołu</div><nav style="display:grid;gap:3px;">
               <button class="nav-item ${activeTab==="staff"?"active":""}" data-tab="staff">${icon("messages-square")}<span>Czat zespołu</span></button>
               ${isAdmin()?`<button class="nav-item ${activeTab==="admin"?"active":""}" data-tab="admin">${icon("shield-check")}<span>Panel administracyjny</span></button>`:""}
@@ -468,7 +515,6 @@
             <header class="cyber-card led-glow" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;padding:13px 15px;border-radius:16px;">
               <div><div class="muted" style="font-size:11px;">Twoja przestrzeń robocza</div><div style="font-size:14px;font-weight:700;margin-top:4px;">Witaj${user?`, ${escapeHtml(name)}`:""} 👋</div></div>
               <div class="header-actions" style="display:flex;align-items:center;gap:9px;">
-                ${state.roleEmulation?`<span class="pill" style="color:#fbbf24;">Tryb: ${escapeHtml(state.roleEmulation)}</span><button class="btn btn-secondary btn-small" data-action="stop-emulation">Wyłącz</button>`:""}
                 ${user?`<button class="btn btn-secondary btn-small hide-mobile" data-action="account">${icon("user-round",14)} Konto</button>`:`<button class="btn btn-secondary btn-small" data-action="login">${icon("log-in",14)} Zaloguj</button>`}
                 <button class="btn btn-primary btn-small" data-action="register">${icon("user-plus",14)} <span class="hide-mobile">Dołącz do KODER</span></button>
               </div>
@@ -488,7 +534,7 @@
               <p class="muted" style="font-size:11px;line-height:1.7;margin:0;">W Kodzie 1 cyfra przy symbolu wskazuje literę: <b>1</b> — pierwsza, <b>2</b> — druga. Litera J jest zapisywana jako I, a Q używa kodu technicznego.</p>
             </div>
             <div class="card cyber-card" style="padding:17px;margin-bottom:14px;">
-              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;"><div style="font-size:12px;font-weight:800;">Wesprzyj KODER</div><span class="pill">${state.comments.filter(item=>item.type==="like").length} polubień</span></div>
+              <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:10px;"><div style="font-size:12px;font-weight:800;">Wesprzyj KODER</div><span class="pill">${likeCount} polubień</span></div>
               <p class="muted" style="font-size:11px;line-height:1.6;">${user?"Twoje wsparcie pomaga rozwijać projekt.":"Zaloguj się, aby polubić projekt."}</p>
               <button class="btn btn-primary btn-small" data-action="like" style="width:100%;">${icon("heart",13)} ${liked?"Cofnij polubienie":"Polub KODER"}</button>
             </div>
@@ -499,7 +545,7 @@
             </div>
           </aside>
         </div>
-        <nav class="mobile-nav">${mobileNav}${role==="VIP"||isAdmin()?`<button class="nav-item ${activeTab==="vip"?"active":""}" data-tab="vip">${icon("crown",17)}<span>VIP</span></button>`:""}${isStaff()?`<button class="nav-item ${activeTab==="staff"?"active":""}" data-tab="staff">${icon("messages-square",17)}<span>Zespół</span></button>`:""}${isAdmin()?`<button class="nav-item ${activeTab==="admin"?"active":""}" data-tab="admin">${icon("shield-check",17)}<span>Admin</span></button>`:""}</nav>`;
+        <nav class="mobile-nav">${mobileNav}${isVip()?`<button class="nav-item ${activeTab==="vip"?"active":""}" data-tab="vip">${icon("crown",17)}<span>VIP</span></button>`:""}${isStaff()?`<button class="nav-item ${activeTab==="staff"?"active":""}" data-tab="staff">${icon("messages-square",17)}<span>Zespół</span></button>`:""}${isAdmin()?`<button class="nav-item ${activeTab==="admin"?"active":""}" data-tab="admin">${icon("shield-check",17)}<span>Admin</span></button>`:""}${role==="kody"?`<button class="nav-item" data-tab="recovery-admin">${icon("key-round",17)}<span>Kody</span></button>`:""}</nav>`;
       bindGlobalEvents();
       renderIcons();
     }
@@ -513,6 +559,7 @@
         case "vip": return renderVip();
         case "staff": return isStaff()?renderStaff():loginPrompt("Czat zespołu jest dostępny wyłącznie dla moderatorów i administratorów.");
         case "admin": return isAdmin()?renderAdmin():loginPrompt("Panel administracyjny jest dostępny wyłącznie dla administratorów.");
+        case "recovery-admin": return effectiveRole()==="kody"?renderRecoveryAdmin():loginPrompt("Panel kodów odzyskiwania jest dostępny wyłącznie dla konta KODY.");
         default: return renderEncoder();
       }
     }
@@ -533,7 +580,7 @@
               <button class="tab-button ${selectedMode==="decode"?"active":""}" data-mode="decode">${icon("key-round",12)} Dekoduj</button>
             </div>
           </div>
-          <textarea id="message-input" class="textarea" placeholder="Wpisz wiadomość, np. WITAJ W KODERZE..."></textarea>
+          <textarea id="message-input" class="textarea" maxlength="1000" placeholder="Wpisz wiadomość, np. WITAJ W KODERZE..."></textarea>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:9px;"><span class="muted" style="font-size:10px;">Polskie znaki zostaną zamienione na ich podstawowe litery.</span><span id="char-count" class="muted" style="font-size:10px;">0 znaków</span></div>
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;">
             <div><div class="label" style="margin-bottom:7px;">Protokół</div><div style="display:flex;gap:5px;padding:4px;border:1px solid var(--line);border-radius:12px;background:rgba(148,163,184,.04);">
@@ -586,18 +633,18 @@
     }
     function renderCommunity() {
       const user=currentUser();
-      const comments=[...state.comments].sort((a,b)=>b.createdAt-a.createdAt);
+      const comments=state.comments;
       return `<div class="eyebrow">Wspólna przestrzeń</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Społeczność KODER</h1><p class="muted" style="font-size:12px;margin:0 0 19px;">Dziel się opinią, pomysłami i dobrymi słowami.</p>
-        <div class="card" style="padding:16px;margin-bottom:15px;"><div style="display:flex;align-items:center;gap:9px;margin-bottom:13px;">${icon("heart",17)}<div style="font-size:13px;font-weight:800;">Wesprzyj projekt</div><span class="pill" style="margin-left:auto;">${state.comments.filter(x=>x.type==="like").length} polubień</span></div><p class="muted" style="font-size:11px;line-height:1.6;margin:0 0 13px;">KODER rozwija się dzięki opiniom użytkowników. Zostaw serduszko lub dodaj komentarz.</p><button class="btn btn-primary btn-small" data-action="like">${icon("heart",13)} ${user&&state.comments.some(x=>x.type==="like"&&x.userId===user.id)?"Cofnij polubienie":"Polub KODER"}</button></div>
+        <div class="card" style="padding:16px;margin-bottom:15px;"><div style="display:flex;align-items:center;gap:9px;margin-bottom:13px;">${icon("heart",17)}<div style="font-size:13px;font-weight:800;">Wesprzyj projekt</div><span class="pill" style="margin-left:auto;">${likeCount} polubień</span></div><p class="muted" style="font-size:11px;line-height:1.6;margin:0 0 13px;">KODER rozwija się dzięki opiniom użytkowników. Zostaw serduszko lub dodaj komentarz.</p><button class="btn btn-primary btn-small" data-action="like">${icon("heart",13)} ${communityLiked?"Cofnij polubienie":"Polub KODER"}</button></div>
         <div class="card" style="padding:16px;margin-bottom:15px;"><div style="font-size:13px;font-weight:800;margin-bottom:10px;">Dodaj komentarz</div>${user?`<textarea class="textarea" id="comment-input" style="min-height:78px;" maxlength="500" placeholder="Napisz coś miłego lub podziel się pomysłem..."></textarea><div style="display:flex;justify-content:flex-end;margin-top:9px;"><button class="btn btn-primary btn-small" data-action="comment">${icon("send",13)} Opublikuj</button></div>`:`<div class="muted" style="font-size:11px;margin-bottom:10px;">Zaloguj się, aby dodać komentarz.</div><button class="btn btn-secondary btn-small" data-action="login">Zaloguj się</button>`}</div>
-        <div class="card" style="padding:16px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><div style="font-size:13px;font-weight:800;">Głos społeczności</div><span class="pill">${comments.filter(x=>x.type==="comment").length} komentarzy</span></div><div class="scroll-list" style="display:grid;gap:9px;">${comments.filter(x=>x.type==="comment").length?comments.filter(x=>x.type==="comment").map(comment=>`<div class="comment"><div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:7px;"><span style="font-size:11px;font-weight:700;">${escapeHtml(comment.userName)}</span><span class="muted" style="font-size:9px;">${new Date(comment.createdAt).toLocaleString("pl-PL")}</span></div><div style="font-size:11px;line-height:1.6;">${escapeHtml(comment.text)}</div>${isStaff()?`<button class="btn btn-danger btn-small" style="margin-top:8px;" data-delete-comment="${comment.id}">${icon("trash-2",12)} Usuń</button>`:""}</div>`).join(""):`<div class="muted" style="padding:24px;text-align:center;font-size:11px;">Brak komentarzy — możesz być pierwszą osobą!</div>`}</div></div>`;
+        <div class="card" style="padding:16px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:12px;"><div style="font-size:13px;font-weight:800;">Głos społeczności</div><span class="pill">${comments.length} komentarzy</span></div><div class="scroll-list" style="display:grid;gap:9px;">${comments.length?comments.map(comment=>`<div class="comment"><div style="display:flex;justify-content:space-between;gap:10px;margin-bottom:7px;"><span style="font-size:11px;font-weight:700;">${escapeHtml(comment.userName)}</span><span class="muted" style="font-size:9px;">${new Date(comment.createdAt).toLocaleString("pl-PL")}</span></div><div style="font-size:11px;line-height:1.6;">${escapeHtml(comment.text)}</div>${isStaff()?`<button class="btn btn-danger btn-small" style="margin-top:8px;" data-delete-comment="${comment.id}">${icon("trash-2",12)} Usuń</button>`:""}</div>`).join(""):`<div class="muted" style="padding:24px;text-align:center;font-size:11px;">Brak komentarzy — możesz być pierwszą osobą!</div>`}</div></div>`;
     }
     function renderSupport() {
       const user=currentUser();
-      const messages=user?state.supportMessages.filter(item=>item.userId===user.id || (isStaff()&&item.threadId===supportThreadId)).sort((a,b)=>a.createdAt-b.createdAt):[];
-      return `<div class="eyebrow">Jesteśmy tutaj dla Ciebie</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Centrum pomocy</h1><p class="muted" style="font-size:12px;margin:0 0 19px;">Zgłoś problem, zadaj pytanie lub podziel się sugestią.</p>${!user?loginPrompt("Zaloguj się, aby napisać do zespołu KODER."):`
-        <div class="card" style="padding:16px;margin-bottom:14px;"><div style="display:flex;gap:9px;align-items:center;">${icon("life-buoy",17)}<div style="font-size:13px;font-weight:800;">Nowa wiadomość do zespołu</div></div><p class="muted" style="font-size:11px;line-height:1.6;">Twoja wiadomość będzie widoczna dla moderatorów i administratorów.</p><textarea class="textarea" id="support-input" style="min-height:90px;" placeholder="Opisz, w czym możemy pomóc..."></textarea><button class="btn btn-primary btn-small" data-action="send-support" style="margin-top:10px;">${icon("send",13)} Wyślij zgłoszenie</button></div>
-        <div class="card" style="padding:16px;"><div style="font-size:13px;font-weight:800;margin-bottom:12px;">Twoje zgłoszenia</div><div class="scroll-list" style="display:grid;gap:8px;">${messages.length?messages.map(message=>`<div class="comment"><div style="display:flex;justify-content:space-between;gap:8px;"><span style="font-size:10px;font-weight:700;">${escapeHtml(message.fromName)} ${message.fromRole==="support"?"· Zespół KODER":""}</span><span class="muted" style="font-size:9px;">${new Date(message.createdAt).toLocaleString("pl-PL")}</span></div><div style="font-size:11px;line-height:1.6;margin-top:6px;">${escapeHtml(message.text)}</div>${isStaff()&&message.fromRole!=="support"?`<button class="btn btn-secondary btn-small" style="margin-top:8px;" data-reply-support="${escapeHtml(message.threadId)}">Odpowiedz</button>`:""}</div>`).join(""):`<div class="muted" style="padding:20px;text-align:center;font-size:11px;">Nie masz jeszcze żadnych zgłoszeń.</div>`}</div></div>`}`;
+      const messages=user?(isStaff()?state.supportMessages:state.supportMessages.filter(item=>item.userId===user.id)).sort((a,b)=>a.createdAt-b.createdAt):[];
+      return `<div class="eyebrow">Jesteśmy tutaj dla Ciebie</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">${isStaff()?"Skrzynka zgłoszeń":"Centrum pomocy"}</h1><p class="muted" style="font-size:12px;margin:0 0 19px;">${isStaff()?"Otwarte zgłoszenia użytkowników.":"Zgłoś problem, zadaj pytanie lub podziel się sugestią."}</p>${!user?loginPrompt("Zaloguj się, aby napisać do zespołu KODER."):`
+        ${isStaff()?"":`<div class="card" style="padding:16px;margin-bottom:14px;"><div style="display:flex;gap:9px;align-items:center;">${icon("life-buoy",17)}<div style="font-size:13px;font-weight:800;">Nowa wiadomość do zespołu</div></div><p class="muted" style="font-size:11px;line-height:1.6;">Twoja wiadomość będzie widoczna dla moderatorów i administratorów.</p><textarea class="textarea" id="support-input" style="min-height:90px;" placeholder="Opisz, w czym możemy pomóc..."></textarea><button class="btn btn-primary btn-small" data-action="send-support" style="margin-top:10px;">${icon("send",13)} Wyślij zgłoszenie</button></div>`}
+        <div class="card" style="padding:16px;"><div style="font-size:13px;font-weight:800;margin-bottom:12px;">${isStaff()?"Wiadomości zgłoszeń":"Twoje zgłoszenia"}</div><div class="scroll-list" style="display:grid;gap:8px;">${messages.length?messages.map(message=>`<div class="comment"><div style="display:flex;justify-content:space-between;gap:8px;"><span style="font-size:10px;font-weight:700;">${escapeHtml(message.fromName)} ${message.fromRole==="support"?"· Zespół KODER":""}</span><span class="muted" style="font-size:9px;">${new Date(message.createdAt).toLocaleString("pl-PL")}</span></div><div style="font-size:11px;line-height:1.6;margin-top:6px;">${escapeHtml(message.text)}</div>${isStaff()&&message.fromRole==="user"?`<button class="btn btn-secondary btn-small" style="margin-top:8px;" data-reply-support="${escapeHtml(message.threadId)}">Odpowiedz</button>`:""}</div>`).join(""):`<div class="muted" style="padding:20px;text-align:center;font-size:11px;">${isStaff()?"Brak otwartych zgłoszeń.":"Nie masz jeszcze żadnych zgłoszeń."}</div>`}</div></div>`}`;
     }
     let supportThreadId = null;
     function renderSettings() {
@@ -615,48 +662,56 @@
             <div><label class="label" for="button-color">Przyciski</label><input id="button-color" type="color" value="${escapeHtml(visual.button)}" style="width:100%;height:38px;border:1px solid var(--line);border-radius:9px;background:transparent;padding:3px;"></div>
           </div>
         </div>
-        ${user?`<div class="card cyber-card" style="padding:17px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:12px;">Profil użytkownika</div><label class="label" for="profile-name">Nazwa</label><input id="profile-name" class="input" value="${escapeHtml(user.name)}" maxlength="32"><button class="btn btn-primary btn-small" data-action="save-profile" style="margin-top:10px;">${icon("save",13)} Zapisz profil</button><hr style="border:0;border-top:1px solid var(--line);margin:18px 0;"><label class="label" for="new-security">Zmień kod bezpieczeństwa</label><input id="new-security" class="input" inputmode="numeric" maxlength="8" placeholder="Nowy kod (min. 4 znaki)"><button class="btn btn-secondary btn-small" data-action="change-security" style="margin-top:10px;">Zaktualizuj kod</button></div><div class="card cyber-card" style="padding:17px;"><div style="font-size:13px;font-weight:800;">Konto</div><p class="muted" style="font-size:11px;line-height:1.6;">Dane aplikacji przechowywane są lokalnie w tej przeglądarce. Nie są synchronizowane z serwerem.</p><button class="btn btn-danger btn-small" data-action="logout">${icon("log-out",13)} Wyloguj się</button></div>`:`<div class="card cyber-card" style="padding:17px;"><div style="font-size:13px;font-weight:800;">Konto KODER</div><p class="muted" style="font-size:11px;">Zaloguj się, aby zapisać ustawienia i używać dodatkowych funkcji.</p><button class="btn btn-primary btn-small" data-action="login">Zaloguj się</button></div>`}
-      ${isStaff()?`<div class="card cyber-card led-glow" style="padding:17px;margin-top:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:10px;">Panel bezpieczeństwa</div><button class="btn btn-secondary btn-small" data-action="security-panel">${icon("shield-alert",13)} Otwórz panel kodu bezpieczeństwa</button></div>`:""}`;
+        ${user?`<div class="card cyber-card" style="padding:17px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:12px;">Profil użytkownika</div><label class="label" for="profile-name">Nazwa</label><input id="profile-name" class="input" value="${escapeHtml(user.name)}" maxlength="32"><button class="btn btn-primary btn-small" data-action="save-profile" style="margin-top:10px;">${icon("save",13)} Zapisz profil</button><hr style="border:0;border-top:1px solid var(--line);margin:18px 0;"><div class="muted" style="font-size:11px;line-height:1.6;">Kod odzyskiwania jest przechowywany wyłącznie w postaci hasha i może zostać użyty raz. Administrator konta KODY może wydać nowy kod; każdy nowy kod jest wyświetlany tylko przy tworzeniu.</div></div><div class="card cyber-card" style="padding:17px;"><div style="font-size:13px;font-weight:800;">Konto</div><p class="muted" style="font-size:11px;line-height:1.6;">Profil i ustawienia są synchronizowane z serwerem. Hasła są obsługiwane przez Supabase Auth.</p><button class="btn btn-danger btn-small" data-action="logout">${icon("log-out",13)} Wyloguj się</button></div>`:`<div class="card cyber-card" style="padding:17px;"><div style="font-size:13px;font-weight:800;">Konto KODER</div><p class="muted" style="font-size:11px;">Zaloguj się, aby zapisać ustawienia i używać dodatkowych funkcji.</p><button class="btn btn-primary btn-small" data-action="login">Zaloguj się</button></div>`}
+      ${isAdmin()?`<div class="card cyber-card led-glow" style="padding:17px;margin-top:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:10px;">Panel administracyjny</div><button class="btn btn-secondary btn-small" data-tab="admin">${icon("shield-check",13)} Zarządzaj kontami</button></div>`:""}`;
     }
     function renderStaff() {
       const messages=[...state.staffMessages].sort((a,b)=>a.createdAt-b.createdAt);
       return `<div class="eyebrow">Tylko dla zespołu</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Czat zespołu</h1><p class="muted" style="font-size:12px;margin:0 0 19px;">Wiadomości dostępne dla moderatorów i administratorów.</p><div class="card" style="padding:16px;"><div class="scroll-list" id="staff-message-list" style="height:340px;display:flex;flex-direction:column;gap:9px;padding-right:4px;">${messages.length?messages.map(message=>`<div class="comment"><div style="display:flex;justify-content:space-between;gap:8px;"><span style="font-size:10px;font-weight:700;">${escapeHtml(message.userName)} <span class="muted">${escapeHtml(message.role)}</span></span><span class="muted" style="font-size:9px;">${new Date(message.createdAt).toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit"})}</span></div><div style="font-size:11px;line-height:1.6;margin-top:6px;">${escapeHtml(message.text)}</div></div>`).join(""):`<div class="muted" style="margin:auto;font-size:11px;">Rozpocznij rozmowę z zespołem.</div>`}</div><div style="display:flex;gap:8px;margin-top:12px;"><input id="staff-input" class="input" placeholder="Wiadomość do zespołu..."><button class="btn btn-primary btn-small" data-action="send-staff">${icon("send",14)}</button></div></div>`;
     }
     function renderVip() {
-      if(effectiveRole()!=="VIP"&&!isAdmin()) return loginPrompt("Pracownia VIP jest dostępna dla użytkowników VIP.");
+      if(!isVip()) return loginPrompt("Pracownia VIP jest dostępna dla użytkowników VIP.");
       const alphabet="ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("");
       return `<div class="eyebrow">Przestrzeń premium</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Pracownia VIP</h1><p class="muted" style="font-size:12px;margin:0 0 18px;">Pełna mapa alfabetu dla wybranego protokołu, w tym litery techniczne.</p><div class="card" style="padding:17px;"><label class="label" for="vip-protocol">Protokół mapy</label><select class="select" id="vip-protocol">${[1,2,3].map(protocol=>`<option value="${protocol}" ${protocol===selectedProtocol?"selected":""}>Kod ${protocol}</option>`).join("")}</select><div id="vip-map" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:7px;margin-top:14px;">${alphabet.map(letter=>`<div class="stat-card" style="padding:10px;"><div style="font-size:12px;font-weight:800;">${letter}</div><div class="muted" style="font:10px/1.5 ui-monospace,monospace;margin-top:5px;">${escapeHtml(encodeLetter(letter,selectedProtocol))}</div></div>`).join("")}</div></div>`;
     }
     function renderAdmin() {
-      const users=state.users;
-      const roleOptions=["użytkownik","VIP","moderator","admin","admin2"];
-      const userRows=users.map(user=>`<div class="history-row"><div style="min-width:0;flex:1;"><div style="font-size:12px;font-weight:700;">${escapeHtml(user.name)} <span class="pill">${escapeHtml(user.role)}</span></div><div class="muted" style="font-size:9px;margin-top:4px;">${escapeHtml(getAccountIdentifier(user))} · ${user.testExpiresAt?"konto testowe":"konto stałe"}</div></div><select class="select" data-user-role="${user.id}" style="width:auto;padding:7px;font-size:10px;">${roleOptions.map(role=>`<option value="${role}" ${role===user.role?"selected":""}>${role}</option>`).join("")}</select></div>`).join("");
-      return `<div class="eyebrow">Kontrola i moderacja</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Panel administracyjny</h1><p class="muted" style="font-size:12px;margin:0 0 18px;">Zarządzaj kontami, komunikatem i trybami testowymi.</p>
-        <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;margin-bottom:15px;"><div class="stat-card"><div class="muted" style="font-size:10px;">Użytkownicy</div><div style="font-size:20px;font-weight:800;margin-top:5px;">${users.length}</div></div><div class="stat-card"><div class="muted" style="font-size:10px;">Komentarze</div><div style="font-size:20px;font-weight:800;margin-top:5px;">${state.comments.filter(x=>x.type==="comment").length}</div></div><div class="stat-card"><div class="muted" style="font-size:10px;">Zgłoszenia</div><div style="font-size:20px;font-weight:800;margin-top:5px;">${state.supportMessages.length}</div></div></div>
-        <div class="card" style="padding:16px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:10px;">Komunikat dla wszystkich</div><textarea class="textarea" id="announcement-input" style="min-height:75px;" placeholder="Wiadomość widoczna u góry aplikacji...">${escapeHtml(state.announcement||"")}</textarea><button class="btn btn-primary btn-small" data-action="save-announcement" style="margin-top:9px;">${icon("megaphone",13)} Zapisz komunikat</button></div>
-        <div class="card" style="padding:16px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:5px;">Konta testowe</div><p class="muted" style="font-size:10px;line-height:1.5;">Tymczasowe konto wygaśnie po 20 minutach. Administrator może testować widoki użytkownika, VIP-a i moderatora.</p><div style="display:flex;flex-wrap:wrap;gap:7px;">${["użytkownik","VIP","moderator","admin2"].map(role=>`<button class="btn btn-secondary btn-small" data-create-test="${role}">+ ${role}</button>`).join("")}</div></div>
-        <div class="card" style="padding:16px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:10px;">Emulacja widoku</div><div style="display:flex;flex-wrap:wrap;gap:7px;">${["użytkownik","VIP","moderator","admin2"].map(role=>`<button class="btn btn-secondary btn-small" data-emulate="${role}">Podgląd: ${role}</button>`).join("")}<button class="btn btn-secondary btn-small" data-action="stop-emulation">Wyłącz</button></div></div>
-        <div class="card" style="padding:16px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:10px;">Zarządzanie rolami</div><div class="scroll-list">${userRows||`<div class="muted" style="font-size:11px;padding:14px;">Brak zarejestrowanych użytkowników.</div>`}</div></div>
-        <div class="card" style="padding:16px;"><div style="font-size:13px;font-weight:800;margin-bottom:10px;">Awaryjne narzędzia</div><div style="display:flex;gap:8px;flex-wrap:wrap;"><button class="btn btn-secondary btn-small" data-action="security-panel">${icon("key-round",13)} Kody bezpieczeństwa</button><button class="btn btn-secondary btn-small" data-action="support-inbox">${icon("inbox",13)} Skrzynka wsparcia</button><button class="btn btn-danger btn-small" data-action="reset-app">${icon("rotate-ccw",13)} Reset danych lokalnych</button></div></div>`;
+      const rows=(adminAccounts||[]).map(account=>`<div class="history-row"><div style="min-width:0;flex:1;"><div style="font-size:12px;font-weight:700;">${escapeHtml(account.display_name)} <span class="pill">${escapeHtml(account.role)}</span></div><div class="muted" style="font-size:9px;margin-top:4px;">${escapeHtml(account.account_code)} · ${account.is_test_account?`test do ${new Date(account.expires_at).toLocaleTimeString("pl-PL")}`:"konto stałe"}</div></div><div style="display:flex;gap:5px;"><button class="btn btn-secondary btn-small" data-admin-reset="${account.id}">Resetuj hasło</button><button class="btn btn-danger btn-small" data-admin-delete="${account.id}">Usuń</button></div></div>`).join("");
+      return `<div class="eyebrow">Kontrola i moderacja</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Panel administracyjny</h1><p class="muted" style="font-size:12px;margin:0 0 18px;">Konto ADMIN2 może zarządzać kontami zwykłymi, zmieniać hasła i usuwać je. Każda operacja wymaga MFA, potwierdzenia kodem konta oraz zapisu audytowego.</p>
+        <div class="card cyber-card" style="padding:16px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:10px;">Komunikat dla wszystkich</div><textarea class="textarea" id="announcement-input" style="min-height:75px;" maxlength="1000" placeholder="Wiadomość widoczna u góry aplikacji...">${escapeHtml(state.announcement||"")}</textarea><button class="btn btn-primary btn-small" data-action="save-announcement" style="margin-top:9px;">${icon("megaphone",13)} Zapisz komunikat</button></div>
+        <div class="card cyber-card" style="padding:16px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:5px;">Konta testowe</div><p class="muted" style="font-size:10px;line-height:1.5;">Konto testowe traci dostęp po 20 minutach. Hasło losowe wyświetla się tylko raz.</p><div style="display:flex;flex-wrap:wrap;gap:7px;">${[["user","Użytkownik"],["vip","VIP"],["moderator","Moderator"]].map(([role,label])=>`<button class="btn btn-secondary btn-small" data-create-test="${role}">+ ${label}</button>`).join("")}</div></div>
+        <div class="card cyber-card" style="padding:16px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><div style="font-size:13px;font-weight:800;">Konta</div><button class="btn btn-secondary btn-small" data-action="refresh-admin">${icon("refresh-cw",12)} Odśwież</button></div><div class="scroll-list">${rows||`<div class="muted" style="font-size:11px;padding:14px;">${adminAccounts===null?"Ładowanie kont…":"Brak kont do wyświetlenia."}</div>`}</div></div>`;
+    }
+
+    function renderRecoveryAdmin() {
+      const accounts=recoveryAccounts||[];
+      const selected=accounts.find(item=>item.id===selectedRecoveryAccount);
+      const codeRows=recoveryCodes.map(code=>`<div class="history-row"><div><div style="font-size:11px;font-weight:700;">${code.used_at?"Użyty":code.revoked_at?"Unieważniony":Date.parse(code.expires_at)<=Date.now()?"Wygasł":"Aktywny"}</div><div class="muted" style="font-size:9px;margin-top:4px;">Utworzono ${new Date(code.created_at).toLocaleString("pl-PL")} · wygasa ${new Date(code.expires_at).toLocaleDateString("pl-PL")}</div></div>${!code.used_at&&!code.revoked_at&&Date.parse(code.expires_at)>Date.now()?`<button class="btn btn-danger btn-small" data-recovery-revoke="${code.id}">Unieważnij</button>`:""}</div>`).join("");
+      return `<div class="eyebrow">Odzyskiwanie kont</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Panel kodów odzyskiwania</h1><p class="muted" style="font-size:12px;line-height:1.6;margin:0 0 18px;">Konto KODY widzi metadane profili oraz stan kodów odzyskiwania. Treść kodu jest wyświetlana wyłącznie raz przy utworzeniu; przechowywane są tylko hashe.</p>
+        <div class="card cyber-card" style="padding:16px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:10px;">Konta</div><div class="scroll-list" style="display:grid;gap:7px;">${accounts.map(account=>`<button class="btn btn-secondary btn-small" style="justify-content:space-between;" data-recovery-select="${account.id}"><span>${escapeHtml(account.display_name)} · ${escapeHtml(account.account_code)}</span><span>${escapeHtml(account.role)}</span></button>`).join("")||`<span class="muted" style="font-size:11px;">Brak kont do wyświetlenia.</span>`}</div></div>
+        ${selected?`<div class="card cyber-card led-glow" style="padding:16px;"><div style="font-size:13px;font-weight:800;">${escapeHtml(selected.display_name)} <span class="pill">${escapeHtml(selected.account_code)}</span></div><div class="muted" style="font-size:10px;margin:7px 0 12px;">Rola: ${escapeHtml(selected.role)} · utworzono ${new Date(selected.created_at).toLocaleDateString("pl-PL")}</div><div style="display:flex;gap:7px;margin-bottom:13px;"><button class="btn btn-primary btn-small" data-recovery-create>${icon("plus",12)} Utwórz kod</button><button class="btn btn-secondary btn-small" data-recovery-rotate>${icon("refresh-cw",12)} Wymień aktywne</button></div><div class="scroll-list">${codeRows||`<div class="muted" style="font-size:11px;">Brak kodów odzyskiwania.</div>`}</div></div>`:""}`;
     }
     function renderIcons() { if (window.lucide) window.lucide.createIcons({attrs:{"stroke-width":1.8}}); }
     function bindGlobalEvents() {
-      document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{const nextTab=button.dataset.tab;if(nextTab==="wsparcie"){supportOpen=!(activeTab==="wsparcie"&&supportOpen);activeTab=supportOpen?"wsparcie":"koder";}else{if(activeTab==="wsparcie")supportOpen=false;activeTab=nextTab;}render();}));
+      document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{const nextTab=button.dataset.tab;if(nextTab==="wsparcie"){supportOpen=!(activeTab==="wsparcie"&&supportOpen);activeTab=supportOpen?"wsparcie":"koder";}else{if(activeTab==="wsparcie")supportOpen=false;activeTab=nextTab;}render();if(nextTab==="admin")void refreshAdminAccounts();if(nextTab==="recovery-admin")void refreshRecoveryAccounts().catch(reportApiError);}));
       document.querySelectorAll("[data-protocol]").forEach(button=>button.addEventListener("click",()=>{selectedProtocol=Number(button.dataset.protocol);document.querySelectorAll("[data-protocol]").forEach(item=>item.classList.toggle("active",item===button));}));
       document.querySelectorAll("[data-mode]").forEach(button=>button.addEventListener("click",()=>{selectedMode=button.dataset.mode;document.querySelectorAll("[data-mode]").forEach(item=>item.classList.toggle("active",item===button));const processButton=document.getElementById("process-button");processButton.innerHTML=`${icon(selectedMode==="encode"?"sparkles":"key-round",15)} ${selectedMode==="encode"?"Koduj tekst":"Dekoduj tekst"}`;renderIcons();}));
       document.querySelectorAll("[data-visual-preset]").forEach(button=>button.addEventListener("click",()=>setVisualPreset(button.dataset.visualPreset)));
       const input=document.getElementById("message-input");
       if(input) input.addEventListener("input",()=>{const count=document.getElementById("char-count");if(count)count.textContent=`${input.value.length} znaków`;});
       const notepad=document.getElementById("notepad");
-      if(notepad) notepad.addEventListener("input",()=>{const user=currentUser();if(!user)return;user.notepad=notepad.value;saveState();const status=document.getElementById("notepad-status");if(status)status.textContent="Zapisano automatycznie";});
-      document.querySelectorAll("[data-action]").forEach(button=>button.addEventListener("click",()=>handleAction(button.dataset.action,button)));
+      if(notepad) notepad.addEventListener("input",()=>{if(!currentUser())return;remoteData.notepad=notepad.value;const status=document.getElementById("notepad-status");if(status)status.textContent="Zapisywanie…";scheduleRemoteDataSave();});
+      document.querySelectorAll("[data-action]").forEach(button=>button.addEventListener("click",()=>{void handleAction(button.dataset.action,button).catch(reportApiError);}));
       document.querySelectorAll("[data-history-filter]").forEach(button=>button.addEventListener("click",()=>{historyFilter=button.dataset.historyFilter;render();}));
       document.querySelectorAll("[data-history-copy]").forEach(button=>button.addEventListener("click",()=>copyText(button.dataset.historyCopy)));
       document.querySelectorAll("[data-element]").forEach(button=>button.addEventListener("click",()=>{const element=ELEMENTS.find(item=>item.number===Number(button.dataset.element));if(element)notify(`${element.name} (${element.symbol}) · liczba atomowa ${element.number} · grupa ${element.group}, okres ${element.period}`);}));
-      document.querySelectorAll("[data-delete-comment]").forEach(button=>button.addEventListener("click",()=>{state.comments=state.comments.filter(item=>item.id!==button.dataset.deleteComment);saveState();render();}));
-      document.querySelectorAll("[data-user-role]").forEach(select=>select.addEventListener("change",()=>{const target=state.users.find(item=>item.id===select.dataset.userRole);if(!target)return;target.role=select.value;saveState();notify(`Zmieniono rolę: ${target.name}`);render();}));
-      document.querySelectorAll("[data-create-test]").forEach(button=>button.addEventListener("click",()=>createTestAccount(button.dataset.createTest)));
-      document.querySelectorAll("[data-emulate]").forEach(button=>button.addEventListener("click",()=>{state.roleEmulation=button.dataset.emulate;saveState();render();notify(`Włączono podgląd roli: ${state.roleEmulation}`);}));
+      document.querySelectorAll("[data-delete-comment]").forEach(button=>button.addEventListener("click",()=>{void deleteCommunityComment(button.dataset.deleteComment).catch(reportApiError);}));
+      document.querySelectorAll("[data-create-test]").forEach(button=>button.addEventListener("click",()=>{void createTestAccount(button.dataset.createTest).catch(reportApiError);}));
+      document.querySelectorAll("[data-admin-reset]").forEach(button=>button.addEventListener("click",()=>{void resetManagedAccount(button.dataset.adminReset).catch(reportApiError);}));
+      document.querySelectorAll("[data-admin-delete]").forEach(button=>button.addEventListener("click",()=>{void deleteManagedAccount(button.dataset.adminDelete).catch(reportApiError);}));
+      document.querySelectorAll("[data-recovery-select]").forEach(button=>button.addEventListener("click",()=>{selectedRecoveryAccount=button.dataset.recoverySelect;void refreshRecoveryCodes().catch(reportApiError);}));
+      document.querySelectorAll("[data-recovery-create]").forEach(button=>button.addEventListener("click",()=>{void manageRecoveryCode("create_code").catch(reportApiError);}));
+      document.querySelectorAll("[data-recovery-rotate]").forEach(button=>button.addEventListener("click",()=>{void manageRecoveryCode("rotate_codes").catch(reportApiError);}));
+      document.querySelectorAll("[data-recovery-revoke]").forEach(button=>button.addEventListener("click",()=>{void revokeRecoveryCode(button.dataset.recoveryRevoke).catch(reportApiError);}));
       document.querySelectorAll("[data-reply-support]").forEach(button=>button.addEventListener("click",()=>{supportThreadId=button.dataset.replySupport;openModal(supportReplyModal(supportThreadId));}));
       const bg=document.getElementById("background-select");
       if(bg) bg.addEventListener("change",()=>setVisualPreset(BACKGROUND_PRESETS[bg.value]||"ciemna"));
@@ -669,7 +724,7 @@
       const vipProtocol=document.getElementById("vip-protocol");
       if(vipProtocol) vipProtocol.addEventListener("change",()=>{selectedProtocol=Number(vipProtocol.value);render();});
     }
-    function handleAction(action, button) {
+    async function handleAction(action, button) {
       const user=currentUser();
       if(action==="process") {
         const input=document.getElementById("message-input");
@@ -681,37 +736,48 @@
       if(action==="clear-input") {document.getElementById("message-input").value="";document.getElementById("char-count").textContent="0 znaków";document.getElementById("result-card").style.display="none";return;}
       if(action==="copy-result") {copyText(document.getElementById("result-output").textContent);return;}
       if(action==="decode-result") {const result=decodeCode(document.getElementById("result-output").textContent,selectedProtocol);showResult(result,`Kod ${selectedProtocol} · odszyfrowana wiadomość`);return;}
-      if(action==="save-result") {saveHistory();return;}
+      if(action==="save-result") {await saveHistory();return;}
       if(action==="login") {openAuth("login");return;}
       if(action==="register") {openAuth("register");return;}
-      if(action==="logout") {sessionStorage.removeItem(SESSION_KEY);state.roleEmulation=null;saveState();notify("Wylogowano z KODER.");render();return;}
+      if(action==="forgot-password") {openAuth("reset");return;}
+      if(action==="logout") {await signOutKoder();authProfile=null;remoteData={history:[],notepad:""};communityLiked=false;appDataLoaded=false;await loadPublicData();notify("Wylogowano z KODER.");render();return;}
       if(action==="toggle-support") {supportOpen=!supportOpen;activeTab=supportOpen?"wsparcie":"koder";render();return;}
       if(action==="account") {activeTab="ustawienia";render();return;}
-      if(action==="stop-emulation") {state.roleEmulation=null;saveState();render();notify("Wyłączono tryb podglądu.");return;}
-      if(action==="clear-history") {if(!user)return notify("Zaloguj się, aby zarządzać historią.");user.history=[];saveState();render();notify("Historia została wyczyszczona.");return;}
-      if(action==="save-notepad") {if(!user)return;user.notepad=document.getElementById("notepad").value;saveState();document.getElementById("notepad-status").textContent=`Zapisano o ${new Date().toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit"})}`;notify("Notatka została zapisana.");return;}
-      if(action==="like") {if(!user)return openAuth("login");const existing=state.comments.findIndex(item=>item.type==="like"&&item.userId===user.id);if(existing>=0)state.comments.splice(existing,1);else state.comments.push({id:id(),type:"like",userId:user.id,userName:user.name,createdAt:Date.now()});saveState();render();return;}
-      if(action==="comment") {if(!user)return openAuth("login");const text=document.getElementById("comment-input").value.trim();if(!text)return notify("Wpisz treść komentarza.","error");state.comments.push({id:id(),type:"comment",userId:user.id,userName:user.name,text,createdAt:Date.now()});saveState();render();notify("Komentarz został opublikowany.");return;}
-      if(action==="send-support") {if(!user)return openAuth("login");const text=document.getElementById("support-input").value.trim();if(!text)return notify("Wpisz treść zgłoszenia.","error");const threadId=id();state.supportMessages.push({id:id(),threadId,userId:user.id,userName:user.name,fromName:user.name,fromRole:"user",text,createdAt:Date.now()});saveState();render();notify("Wiadomość wysłana do zespołu.");return;}
-      if(action==="send-staff") {if(!isStaff())return notify("Ta funkcja jest dostępna tylko dla zespołu.","error");const input=document.getElementById("staff-input");const text=input.value.trim();if(!text)return;state.staffMessages.push({id:id(),userName:user?.name||"Zespół",role:effectiveRole(),text,createdAt:Date.now()});saveState();render();return;}
-      if(action==="save-profile") {if(!user)return;const name=document.getElementById("profile-name").value.trim();if(name.length<2)return notify("Nazwa musi mieć co najmniej 2 znaki.","error");user.name=name.slice(0,32);saveState();render();notify("Profil został zaktualizowany.");return;}
-      if(action==="change-security") {if(!user)return;const code=document.getElementById("new-security").value.trim();if(code.length<4)return notify("Kod bezpieczeństwa musi mieć co najmniej 4 znaki.","error");user.securityCode=code;saveState();notify("Kod bezpieczeństwa został zmieniony.");return;}
-      if(action==="save-announcement") {if(!isAdmin())return;state.announcement=document.getElementById("announcement-input").value.trim();saveState();render();notify("Komunikat został zaktualizowany.");return;}
-      if(action==="security-panel") {if(!isAdmin())return;openModal(securityModal());return;}
-      if(action==="support-inbox") {if(!isStaff())return;const inbox=state.supportMessages.filter(item=>item.fromRole==="user");openModal(`<div class="eyebrow">Panel zespołu</div><h2 style="font-size:20px;margin:7px 0 15px;">Skrzynka zgłoszeń</h2><div class="scroll-list" style="display:grid;gap:8px;">${inbox.length?inbox.map(item=>`<div class="comment"><div style="font-size:11px;font-weight:700;">${escapeHtml(item.userName)} · ${new Date(item.createdAt).toLocaleString("pl-PL")}</div><div style="font-size:11px;line-height:1.5;margin:6px 0;">${escapeHtml(item.text)}</div><button class="btn btn-secondary btn-small" data-reply-support="${escapeHtml(item.threadId)}">Odpowiedz</button></div>`).join(""):`<div class="muted" style="font-size:11px;">Brak nowych zgłoszeń.</div>`}</div><button class="btn btn-secondary btn-small" data-close-modal style="margin-top:14px;">Zamknij</button>`,true);return;}
-      if(action==="reset-app") {if(!isAdmin())return;if(confirm("Czy na pewno usunąć wszystkie dane lokalne KODER? Tej operacji nie można cofnąć.")){localStorage.removeItem(STORAGE_KEY);sessionStorage.removeItem(SESSION_KEY);location.reload();}return;}
+      if(action==="clear-history") {if(!user)return notify("Zaloguj się, aby zarządzać historią.");remoteData.history=[];await saveRemoteData();render();notify("Historia została wyczyszczona.");return;}
+      if(action==="save-notepad") {if(!user)return;remoteData.notepad=document.getElementById("notepad").value;await saveRemoteData();document.getElementById("notepad-status").textContent=`Zapisano o ${new Date().toLocaleTimeString("pl-PL",{hour:"2-digit",minute:"2-digit"})}`;notify("Notatka została zapisana.");return;}
+      if(action==="like") {if(!user)return openAuth("login");const result=await callKoderFunction("app-data",{action:"toggle_like"});communityLiked=result.liked;likeCount=result.likeCount;render();return;}
+      if(action==="comment") {if(!user)return openAuth("login");const text=document.getElementById("comment-input").value.trim();if(!text)return notify("Wpisz treść komentarza.","error");const result=await callKoderFunction("app-data",{action:"add_comment",text});state.comments.unshift(mapComment(result.comment));render();notify("Komentarz został opublikowany.");return;}
+      if(action==="send-support") {if(!user)return openAuth("login");const text=document.getElementById("support-input").value.trim();if(!text)return notify("Wpisz treść zgłoszenia.","error");await callKoderFunction("app-data",{action:"create_support_thread",text});await loadAuthenticatedData();render();notify("Wiadomość wysłana do zespołu.");return;}
+      if(action==="send-staff") {if(!isStaff())return notify("Ta funkcja jest dostępna tylko dla zespołu.","error");const input=document.getElementById("staff-input");const text=input.value.trim();if(!text)return;await callKoderFunction("app-data",{action:"send_staff_message",text});await loadAuthenticatedData();render();return;}
+      if(action==="save-profile") {if(!user)return;const name=document.getElementById("profile-name").value.trim();if(name.length<2||[...name].length>32)return notify("Nazwa musi mieć od 2 do 32 znaków.","error");authProfile=await updateOwnProfile({display_name:name});render();notify("Profil został zaktualizowany.");return;}
+      if(action==="save-announcement") {if(!isAdmin())return;const content=document.getElementById("announcement-input").value.trim();const result=await callPrivilegedKoderFunction("account-admin",{action:"set_announcement",content});state.announcement=result.content;render();notify("Komunikat został zaktualizowany.");return;}
+      if(action==="refresh-admin") {await refreshAdminAccounts();return;}
+      if(action==="support-inbox") {if(!isStaff())return;activeTab="wsparcie";await loadAuthenticatedData();render();return;}
+      if(action==="refresh-recovery") {await refreshRecoveryAccounts();return;}
+      if(action==="confirm-admin-reset") {await confirmManagedAccountReset(button.dataset.target);return;}
+      if(action==="copy-recovery") {const code=document.getElementById("one-time-recovery-code")?.textContent||"";if(code)await copyText(code);return;}
+      if(action==="copy-one-time") {const code=document.getElementById("one-time-secret")?.textContent||"";if(code)await copyText(code);return;}
+      if(action==="dismiss-one-time-code") {closeModal();return;}
+      if(action==="finish-recovery-notice") {closeModal();openAuth("login");return;}
+      if(action==="submit-support-reply") {
+        if(!isStaff())throw new Error("forbidden");
+        const text=document.getElementById("support-reply-input").value.trim();
+        if(!text)return notify("Wpisz treść odpowiedzi.","error");
+        await callKoderFunction("app-data",{action:"reply_support_thread",threadId:button.dataset.thread,text});
+        closeModal();await loadAuthenticatedData();render();notify("Odpowiedź została wysłana.");return;
+      }
     }
     function showResult(result,caption) {
       const card=document.getElementById("result-card");
       card.style.display="block";document.getElementById("result-output").textContent=result;document.getElementById("result-caption").textContent=caption;
       card.scrollIntoView({behavior:"smooth",block:"nearest"});
     }
-    function saveHistory() {
+    async function saveHistory() {
       const user=currentUser();if(!user)return openAuth("login");
       const output=document.getElementById("result-output").textContent;
       const source=document.getElementById("message-input").value.trim();
       if(!output)return notify("Najpierw zakoduj wiadomość.","error");
-      user.history=user.history||[];user.history.unshift({id:id(),protocol:selectedProtocol,mode:selectedMode,source,output,createdAt:Date.now()});user.history=user.history.slice(0,50);saveState();notify("Wynik zapisano w historii.");
+      remoteData.history=remoteData.history||[];remoteData.history.unshift({id:id(),protocol:selectedProtocol,mode:selectedMode,source,output,createdAt:Date.now()});remoteData.history=remoteData.history.slice(0,50);await saveRemoteData();notify("Wynik zapisano w historii.");
     }
     async function copyText(text) {
       try {
@@ -726,109 +792,296 @@
       root.querySelector(".overlay").addEventListener("click",event=>{if(event.target.matches("[data-close-overlay]"))closeModal();});
       root.querySelectorAll("[data-close-modal]").forEach(button=>button.addEventListener("click",closeModal));
       root.querySelectorAll("[data-reply-support]").forEach(button=>button.addEventListener("click",()=>{supportThreadId=button.dataset.replySupport;openModal(supportReplyModal(supportThreadId));}));
+      root.querySelectorAll("[data-action]").forEach(button=>button.addEventListener("click",()=>{void handleAction(button.dataset.action,button).catch(reportApiError);}));
       renderIcons();
     }
     function closeModal() {document.getElementById("overlay-root").innerHTML="";}
     function openAuth(mode) {
+      if(!isSupabaseConfigured()||!window.isSecureContext) {
+        const message=!isSupabaseConfigured()
+          ?"Uwierzytelnianie serwerowe wymaga skonfigurowania projektu Supabase. KODER działa teraz tylko w trybie gościa; lokalne hasła i role nie są używane."
+          :"Logowanie wymaga bezpiecznego kontekstu HTTPS. KODER działa teraz tylko w trybie gościa.";
+        openModal(`<div class="eyebrow">Wymagana konfiguracja</div><h2 style="font-size:20px;margin:6px 0 10px;">Logowanie jest tymczasowo wyłączone</h2><p class="muted" style="font-size:11px;line-height:1.7;">${escapeHtml(message)}</p><button class="btn btn-secondary btn-small" data-close-modal>Zamknij</button>`);
+        return;
+      }
       if(mode==="reset") {
-        openModal(`<div style="display:flex;justify-content:space-between;align-items:center;"><div><div class="eyebrow">Odzyskiwanie dostępu</div><h2 style="font-size:20px;margin:5px 0 0;">Zresetuj hasło</h2></div><button class="btn btn-secondary btn-small" data-close-modal>${icon("x",14)}</button></div><p class="muted" style="font-size:11px;line-height:1.6;">Podaj kod konta (lub wcześniejszy e-mail) i osobisty kod bezpieczeństwa ustawiony podczas rejestracji.</p><label class="label" for="emergency-account-code">Kod konta lub e-mail</label><input id="emergency-account-code" class="input" placeholder="np. admin2, Ignacy, Małpa"><label class="label" for="emergency-code" style="margin-top:11px;">Kod bezpieczeństwa</label><input id="emergency-code" class="input" placeholder="Twój osobisty kod"><div style="display:flex;gap:8px;margin-top:13px;"><button class="btn btn-primary btn-small" data-action="emergency-unlock">${icon("key-round",13)} Zweryfikuj i odzyskaj</button><button class="btn btn-secondary btn-small" data-action="back-to-login">Powrót</button></div><div class="muted" style="font-size:9px;line-height:1.55;margin-top:13px;">Odzyskiwanie działa lokalnie i wymaga kodu bezpieczeństwa.</div>`);
-        document.querySelector("[data-action='back-to-login']").addEventListener("click",()=>openAuth("login"));
+        openModal(`<div style="display:flex;justify-content:space-between;align-items:center;"><div><div class="eyebrow">Odzyskiwanie dostępu</div><h2 style="font-size:20px;margin:5px 0 0;">Zresetuj hasło</h2></div><button class="btn btn-secondary btn-small" data-close-modal>${icon("x",14)}</button></div><p class="muted" style="font-size:11px;line-height:1.6;">Użyj jednorazowego kodu odzyskiwania. Po poprawnym użyciu kod zostanie zużyty, a pozostałe sesje wylogowane.</p><form id="recovery-form" style="display:grid;gap:10px;"><div><label class="label" for="recovery-account-code">Kod konta</label><input id="recovery-account-code" class="input" required autocomplete="username"></div><div><label class="label" for="recovery-code">Jednorazowy kod odzyskiwania</label><input id="recovery-code" class="input" required autocomplete="off"></div><div><label class="label" for="recovery-new-password">Nowe hasło (min. 8 znaków)</label><input id="recovery-new-password" class="input" type="password" minlength="8" required autocomplete="new-password"></div><button class="btn btn-primary btn-small" type="submit">${icon("key-round",13)} Zresetuj hasło</button></form>`);
+        document.getElementById("recovery-form").addEventListener("submit",event=>{event.preventDefault();void resetAccountPassword().catch(reportApiError);});
         return;
       }
       const register=mode==="register";
       openModal(`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:17px;"><div style="display:flex;align-items:center;gap:10px;"><div class="brand-mark" style="width:36px;height:36px;border-radius:12px;">K.</div><div><div class="eyebrow">${register?"Dołącz do społeczności":"Witaj ponownie"}</div><h2 style="font-size:20px;margin:3px 0 0;">${register?"Utwórz konto":"Zaloguj się"}</h2></div></div><button class="btn btn-secondary btn-small" data-close-modal>${icon("x",14)}</button></div>
-        <p class="muted" style="font-size:11px;line-height:1.6;margin:0 0 16px;">${register?"Załóż lokalne konto KODER, aby zapisywać historię i korzystać z funkcji społeczności.":"Zaloguj się do konta zapisanego w tej przeglądarce."}</p>
+        <p class="muted" style="font-size:11px;line-height:1.6;margin:0 0 16px;">${register?"Utwórz konto chronione przez Supabase Auth. Kody admin2 i kody są zarezerwowane i mogą być provisionowane wyłącznie po stronie dostawcy.":"Zaloguj się przy użyciu kodu konta i hasła."}</p>
         <form id="auth-form" style="display:grid;gap:12px;">
           ${register?`<div><label class="label" for="auth-name">Nazwa użytkownika</label><input id="auth-name" class="input" maxlength="32" required minlength="2" placeholder="np. Chemiczka"></div>`:""}
-          <div><label class="label" for="auth-account-code">Kod konta${register?"":" lub e-mail"}</label><input id="auth-account-code" class="input" type="text" required autocomplete="username" placeholder="${register?"Wybierz dowolny, unikalny kod":"Kod konta lub wcześniejszy e-mail"}">${register?`<div class="muted" style="font-size:9px;margin-top:5px;">Kod musi być unikalny. Możesz użyć liter, polskich znaków i spacji.</div>`:""}</div>
+          <div><label class="label" for="auth-account-code">Kod konta</label><input id="auth-account-code" class="input" type="text" required maxlength="64" autocomplete="username" placeholder="${register?"Wybierz dowolny, unikalny kod":"Twój kod konta"}">${register?`<div class="muted" style="font-size:9px;line-height:1.55;margin-top:5px;">Unikalny kod jest sprawdzany przez serwer; polskie znaki są dozwolone. Kody ${RESERVED_ACCOUNT_CODES.map(escapeHtml).join(" i ")} są zarezerwowane.</div>`:""}</div>
           <div><label class="label" for="auth-password">Hasło</label><input id="auth-password" class="input" type="password" required minlength="${register?8:1}" autocomplete="${register?"new-password":"current-password"}" placeholder="${register?"Minimum 8 znaków":"Twoje hasło"}"></div>
-          ${register?`<div><label class="label" for="auth-security">Osobisty kod bezpieczeństwa</label><input id="auth-security" class="input" required minlength="4" maxlength="24" placeholder="Min. 4 znaki"><div class="muted" style="font-size:9px;margin-top:5px;">Użyj go do odzyskiwania dostępu. Zachowaj go w bezpiecznym miejscu.</div></div>`:`<button type="button" class="btn btn-secondary btn-small" data-action="forgot-password" style="justify-self:start;">Nie pamiętasz hasła?</button>`}
+          ${register?"":`<button type="button" class="btn btn-secondary btn-small" data-action="forgot-password" style="justify-self:start;">Nie pamiętasz hasła?</button>`}
           <button class="btn btn-primary" type="submit" style="width:100%;margin-top:3px;">${register?"Utwórz konto":"Zaloguj się"} ${icon(register?"user-plus":"arrow-right",15)}</button>
         </form>
         <div style="text-align:center;margin-top:16px;" class="muted"><span style="font-size:10px;">${register?"Masz już konto?":"Nie masz jeszcze konta?"}</span> <button class="tab-button" id="auth-switch">${register?"Zaloguj się":"Zarejestruj się"}</button></div>
-        <div style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px;color:var(--muted);font-size:9px;line-height:1.55;">To konto działa lokalnie w tej przeglądarce. KODER nie wysyła hasła ani danych na serwer.</div>`);
+        <div style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px;color:var(--muted);font-size:9px;line-height:1.55;">Hasło jest przekazywane bezpośrednio do Supabase Auth przez HTTPS; nie jest zapisywane w localStorage.</div>`);
       document.getElementById("auth-switch").addEventListener("click",()=>openAuth(register?"login":"register"));
-      document.getElementById("auth-form").addEventListener("submit",event=>{event.preventDefault();if(register)registerUser();else loginUser();});
-      const forgot=document.querySelector('[data-action="forgot-password"]');
-      if(forgot)forgot.addEventListener("click",()=>openAuth("reset"));
+      document.getElementById("auth-form").addEventListener("submit",event=>{event.preventDefault();void (register?registerUser():loginUser()).catch(reportApiError);});
     }
-    function registerUser() {
+    async function registerUser() {
       const name=document.getElementById("auth-name").value.trim();
       const accountCode=document.getElementById("auth-account-code").value.trim();
       const normalizedCode=normalizeAccountCode(accountCode);
       const password=document.getElementById("auth-password").value;
-      const securityCode=document.getElementById("auth-security").value.trim();
       if(!normalizedCode){notify("Podaj niepusty kod konta.","error");return;}
-      if(state.users.some(user=>normalizeAccountCode(getAccountIdentifier(user))===normalizedCode)){notify("Ten kod konta jest już używany.","error");return;}
-      if(name.length<2||password.length<8||securityCode.length<4){notify("Sprawdź wymagane pola formularza. Hasło musi mieć co najmniej 8 znaków.","error");return;}
-      const visual=getVisualSettings();
-      const user={id:id(),name,accountCode,password,securityCode,role:state.users.length===0?"admin":"użytkownik",history:[],notepad:"",visual_preset:visual.preset,theme_color:visual.theme,bg_color:visual.background,clear_btn_color:visual.button,createdAt:Date.now()};
-      state.users.push(user);sessionStorage.setItem(SESSION_KEY,user.id);state.loginEvents.push({userId:user.id,type:"register",createdAt:Date.now()});saveState();closeModal();render();notify(state.users.length===1?"Konto utworzone. Otrzymujesz rolę administratora.":"Konto utworzone. Witaj w KODER!");
+      if(isReservedAccountCode(accountCode)){notify(`Kod ${RESERVED_ACCOUNT_CODES.join(" lub ")} jest zarezerwowany dla kont zapasowych.`,"error");return;}
+      if(name.length<2||[...name].length>32||password.length<8){notify("Sprawdź wymagane pola formularza. Hasło musi mieć co najmniej 8 znaków.","error");return;}
+      const created=await signUpWithAccountCode(accountCode,name,password);
+      closeModal();
+      openModal(`<div class="eyebrow">Zapisz teraz — kod nie będzie pokazany ponownie</div><h2 style="font-size:21px;margin:7px 0 10px;">Kod odzyskiwania</h2><p class="muted" style="font-size:11px;line-height:1.6;">Zapisz ten jednorazowy kod w bezpiecznym miejscu. KODER przechowuje wyłącznie jego hash. Nie zamykaj tego okna, dopóki go nie skopiujesz.</p><code id="one-time-recovery-code" style="display:block;overflow-wrap:anywhere;padding:14px;border:1px solid var(--line);border-radius:11px;background:rgba(3,8,16,.22);font:12px/1.6 ui-monospace,monospace;">${escapeHtml(created.recoveryCode)}</code><div style="display:flex;gap:8px;margin-top:13px;"><button class="btn btn-secondary btn-small" data-action="copy-recovery">${icon("copy",13)} Kopiuj kod</button><button class="btn btn-primary btn-small" data-action="finish-recovery-notice">Zapisano — przejdź do logowania</button></div>`,true);
+      notify("Konto utworzone. Zapisz jednorazowy kod odzyskiwania.");
     }
-    function loginUser() {
+    async function loginUser() {
       const accountCode=document.getElementById("auth-account-code").value.trim();
       const normalizedCode=normalizeAccountCode(accountCode);
       const password=document.getElementById("auth-password").value;
       if(!normalizedCode){notify("Podaj kod konta.","error");return;}
-      const user=state.users.find(item=>normalizeAccountCode(getAccountIdentifier(item))===normalizedCode&&item.password===password);
-      if(!user){notify("Nieprawidłowy kod konta lub hasło.","error");return;}
-      if(user.testExpiresAt&&user.testExpiresAt<Date.now()){state.users=state.users.filter(item=>item.id!==user.id);saveState();notify("To konto testowe wygasło.","error");return;}
-      sessionStorage.setItem(SESSION_KEY,user.id);state.roleEmulation=null;state.loginEvents.push({userId:user.id,type:"login",createdAt:Date.now()});state.loginEvents=state.loginEvents.slice(-100);saveState();closeModal();render();notify(`Witaj ponownie, ${user.name}!`);
-    }
-    function createTestAccount(role) {
-      if(!isAdmin())return;
-      const testUser={id:id(),name:`Test ${role}`,accountCode:`test-${role}-${Date.now()}`,password:"koder-test",securityCode:"test2026",role,history:[],notepad:"",createdAt:Date.now(),testExpiresAt:Date.now()+TEST_ACCOUNT_TTL};
-      state.users.push(testUser);saveState();notify(`Utworzono konto ${role}, ważne przez 20 minut.`);render();
-    }
-    function securityModal() {
-      const users=state.users;
-      return `<div style="display:flex;justify-content:space-between;align-items:center;"><div><div class="eyebrow">Awaryjny dostęp</div><h2 style="font-size:20px;margin:5px 0 0;">Kody bezpieczeństwa</h2></div><button class="btn btn-secondary btn-small" data-close-modal>${icon("x",14)}</button></div><p class="muted" style="font-size:10px;line-height:1.6;">Narzędzia dostępne dla administratorów bieżącej aplikacji lokalnej.</p><div class="scroll-list" style="display:grid;gap:8px;">${users.length?users.map(user=>`<div class="comment"><div style="font-size:11px;font-weight:700;">${escapeHtml(user.name)} · ${escapeHtml(user.role)}</div><div class="muted" style="font-size:10px;margin-top:5px;">Kod: <b>${escapeHtml(user.securityCode||"nie ustawiono")}</b></div></div>`).join(""):`<div class="muted" style="font-size:11px;">Brak użytkowników.</div>`}</div><hr style="border:0;border-top:1px solid var(--line);margin:16px 0;"><div style="font-size:12px;font-weight:800;margin-bottom:8px;">Odzyskaj konto</div><label class="label" for="emergency-account-code">Kod konta lub e-mail</label><input id="emergency-account-code" class="input" placeholder="Kod konta"><label class="label" for="emergency-code" style="margin-top:10px;">Kod bezpieczeństwa</label><input id="emergency-code" class="input" placeholder="Twój osobisty kod"><button class="btn btn-primary btn-small" data-action="emergency-unlock" style="margin-top:10px;">Otwórz formularz odzyskiwania</button>`;
+      await signInWithAccountCode(accountCode,password);
+      authProfile=getKoderProfile();
+      await loadAuthenticatedData();
+      await migrateMatchingLegacyProfile(accountCode);
+      closeModal();render();notify(`Witaj ponownie, ${authProfile?.display_name||accountCode}!`);
     }
     function supportReplyModal(threadId) {
       return `<div style="display:flex;justify-content:space-between;align-items:center;"><div><div class="eyebrow">Centrum pomocy</div><h2 style="font-size:20px;margin:5px 0 0;">Odpowiedz użytkownikowi</h2></div><button class="btn btn-secondary btn-small" data-close-modal>${icon("x",14)}</button></div><textarea class="textarea" id="support-reply-input" style="margin-top:15px;" placeholder="Napisz odpowiedź..."></textarea><button class="btn btn-primary btn-small" data-action="submit-support-reply" data-thread="${escapeHtml(threadId)}" style="margin-top:10px;">${icon("send",13)} Wyślij odpowiedź</button>`;
     }
-    document.addEventListener("click",event=>{
-      const button=event.target.closest("[data-action='forgot-password']");
-      if(button) { event.preventDefault(); }
-      const reply=event.target.closest("[data-action='submit-support-reply']");
-      if(reply) {
-        if(!isStaff())return;
-        const text=document.getElementById("support-reply-input").value.trim();
-        if(!text)return notify("Wpisz treść odpowiedzi.","error");
-        const threadId=reply.dataset.thread;
-        const owner=state.supportMessages.find(item=>item.threadId===threadId);
-        if(!owner)return notify("Nie znaleziono tego zgłoszenia.","error");
-        state.supportMessages.push({id:id(),threadId,userId:owner.userId,userName:owner.userName,fromName:currentUser()?.name||"Zespół KODER",fromRole:"support",text,createdAt:Date.now()});
-        saveState();closeModal();notify("Odpowiedź została wysłana.");
-      }
-      const unlock=event.target.closest("[data-action='emergency-unlock']");
-      if(unlock) {
-        const accountCode=document.getElementById("emergency-account-code").value.trim();
-        const normalizedCode=normalizeAccountCode(accountCode);
-        const code=document.getElementById("emergency-code").value.trim();
-        const user=state.users.find(item=>normalizeAccountCode(getAccountIdentifier(item))===normalizedCode&&item.securityCode===code);
-        if(!user)return notify("Nie znaleziono konta lub kod jest nieprawidłowy.","error");
-        openModal(`<div class="eyebrow">Odzyskiwanie konta</div><h2 style="font-size:20px;margin:6px 0 12px;">Ustaw nowe hasło</h2><label class="label" for="reset-new-password">Nowe hasło (min. 8 znaków)</label><input class="input" type="password" id="reset-new-password" minlength="8"><button class="btn btn-primary btn-small" data-action="complete-reset" data-user="${user.id}" style="margin-top:12px;">Zapisz nowe hasło</button>`);
-      }
-      const complete=event.target.closest("[data-action='complete-reset']");
-      if(complete) {
-        const password=document.getElementById("reset-new-password").value;
-        if(password.length<8)return notify("Hasło musi mieć co najmniej 8 znaków.","error");
-        const user=state.users.find(item=>item.id===complete.dataset.user);
-        if(!user)return notify("Nie znaleziono konta.","error");
-        user.password=password;saveState();closeModal();notify("Hasło zostało zaktualizowane.");
-      }
-    });
     document.addEventListener("keydown",event=>{if(event.key==="Escape")closeModal();});
-    function renderAuthIntro() {
-      if(!state.users.length&&!sessionStorage.getItem(SESSION_KEY)) {
-        openModal(`<div style="text-align:center;padding:8px 2px 2px;"><div class="brand-mark" style="margin:0 auto 15px;width:54px;height:54px;border-radius:18px;font-size:20px;">K.</div><div class="eyebrow">Układ okresowy. Nowy język.</div><h2 style="font-size:25px;letter-spacing:-.04em;margin:8px 0;">Witaj w KODER</h2><p class="muted" style="font-size:11px;line-height:1.7;margin:0 auto 18px;max-width:380px;">Zakoduj wiadomości przy użyciu pierwiastków, poznaj trzy protokoły i dołącz do społeczności.</p><div style="display:grid;gap:9px;"><button class="btn btn-primary" data-action="register" style="width:100%;">${icon("user-plus",15)} Utwórz konto</button><button class="btn btn-secondary" data-action="login" style="width:100%;">${icon("log-in",15)} Mam już konto</button><button class="tab-button" data-close-modal>Przeglądaj jako gość</button></div><div class="muted" style="font-size:9px;line-height:1.55;margin-top:13px;">KONTO I USTAWIENIA SĄ ZAPISYWANE LOKALNIE W TEJ PRZEGLĄDARCE.</div></div>`);
-        document.querySelectorAll("[data-action='register']").forEach(button=>button.addEventListener("click",()=>openAuth("register")));
-        document.querySelectorAll("[data-action='login']").forEach(button=>button.addEventListener("click",()=>openAuth("login")));
-      }
+    function mapComment(comment) {
+      return {
+        id:comment.id,
+        type:"comment",
+        userId:comment.user_id,
+        userName:comment.author_name,
+        text:comment.body,
+        createdAt:Date.parse(comment.created_at)
+      };
     }
-    render();
-    renderAuthIntro();
+    async function loadPublicData() {
+      if(!isSupabaseConfigured())return;
+      const data=await loadPublicKoderData();
+      state.comments=data.comments.map(mapComment);
+      likeCount=data.likeCount;
+      state.announcement=data.announcement;
+    }
+    async function loadAuthenticatedData() {
+      if(!authProfile)return;
+      const data=await callKoderFunction("app-data",{action:"load"});
+      remoteData={history:Array.isArray(data.userData.history)?data.userData.history:[],notepad:data.userData.notepad||""};
+      state.comments=data.comments.map(mapComment);
+      state.announcement=data.announcement||"";
+      likeCount=data.likeCount||0;
+      communityLiked=Boolean(data.liked);
+      state.staffMessages=(data.staffMessages||[]).map(item=>({
+        id:item.id,userName:item.author_name,role:item.author_role,text:item.body,createdAt:Date.parse(item.created_at)
+      }));
+      state.supportMessages=(data.supportThreads||[]).flatMap(thread=>(thread.support_messages||[]).map(message=>({
+        id:message.id,threadId:thread.id,userId:thread.user_id,userName:message.author_name,
+        fromName:message.author_name,fromRole:message.author_role==="user"?"user":"support",
+        text:message.body,createdAt:Date.parse(message.created_at)
+      })));
+      appDataLoaded=true;
+    }
+    async function handleProfileChange(profile) {
+      authProfile=profile;
+      appDataLoaded=false;
+      remoteData={history:[],notepad:""};
+      state.staffMessages=[];
+      state.supportMessages=[];
+      if(profile) {
+        try { await loadAuthenticatedData(); }
+        catch(error) { reportApiError(error); }
+      } else {
+        communityLiked=false;
+        if(isSupabaseConfigured()) {
+          try { await loadPublicData(); }
+          catch(error) { reportApiError(error); }
+        }
+      }
+      render();
+    }
+    async function migrateMatchingLegacyProfile(accountCode) {
+      const legacy=legacyProfiles.find(item=>normalizeAccountCode(item.accountCode)===normalizeAccountCode(accountCode));
+      if(!legacy)return;
+      try {
+        const result=await migrateLegacyProfile(accountCode,legacy);
+        if(result.migrated||result.alreadyMigrated) {
+          legacyProfiles=legacyProfiles.filter(item=>normalizeAccountCode(item.accountCode)!==normalizeAccountCode(accountCode));
+          authProfile=getKoderProfile()||authProfile;
+        }
+      } catch(error) { reportApiError(error); }
+    }
+    async function saveRemoteData() {
+      if(!currentUser())return;
+      remoteData.history=(remoteData.history||[]).slice(0,50);
+      await callKoderFunction("app-data",{action:"save_user_data",history:remoteData.history,notepad:remoteData.notepad||""});
+    }
+    let remoteDataSaveTimer=null;
+    function scheduleRemoteDataSave() {
+      clearTimeout(remoteDataSaveTimer);
+      remoteDataSaveTimer=setTimeout(()=>{void saveRemoteData().then(()=>{const status=document.getElementById("notepad-status");if(status)status.textContent="Zapisano automatycznie";}).catch(reportApiError);},500);
+    }
+    async function resetAccountPassword() {
+      const accountCode=document.getElementById("recovery-account-code").value.trim();
+      const recoveryCode=document.getElementById("recovery-code").value.trim();
+      const password=document.getElementById("recovery-new-password").value;
+      if(password.length<8)return notify("Hasło musi mieć co najmniej 8 znaków.","error");
+      await recoverAccount(accountCode,recoveryCode,password);
+      closeModal();
+      notify("Hasło zmienione. Zaloguj się ponownie.");
+    }
+    async function refreshAdminAccounts() {
+      if(!isAdmin())return;
+      adminAccounts=null;
+      render();
+      try {
+        const result=await callPrivilegedKoderFunction("account-admin",{action:"list_accounts"});
+        adminAccounts=result.accounts||[];
+      } catch(error) {
+        adminAccounts=[];
+        reportApiError(error);
+      }
+      render();
+    }
+    async function createTestAccount(role) {
+      if(!isAdmin())throw new Error("forbidden");
+      const displayName=window.prompt("Nazwa konta testowego (2–32 znaki):");
+      if(displayName===null)return;
+      const result=await callPrivilegedKoderFunction("account-admin",{action:"create_test_account",role,displayName});
+      openModal(`<div class="eyebrow">Dane widoczne tylko raz</div><h2 style="font-size:20px;margin:7px 0 12px;">Konto testowe utworzone</h2><div class="comment"><div style="font-size:11px;">Kod konta</div><code style="display:block;margin:5px 0 12px;">${escapeHtml(result.account.account_code)}</code><div style="font-size:11px;">Hasło tymczasowe</div><code id="one-time-secret" style="display:block;overflow-wrap:anywhere;margin-top:5px;">${escapeHtml(result.oneTimePassword)}</code><div class="muted" style="font-size:10px;margin-top:10px;">Wygasa: ${new Date(result.account.expires_at).toLocaleString("pl-PL")}</div></div><div style="display:flex;gap:8px;margin-top:13px;"><button class="btn btn-secondary btn-small" data-action="copy-one-time">${icon("copy",12)} Kopiuj hasło</button><button class="btn btn-primary btn-small" data-action="dismiss-one-time-code">Zamknij</button></div>`);
+      await refreshAdminAccounts();
+    }
+    async function resetManagedAccount(targetId) {
+      const target=adminAccounts?.find(item=>item.id===targetId);
+      if(!target)return;
+      openModal(`<div class="eyebrow">Reset hasła</div><h2 style="font-size:20px;margin:7px 0 12px;">${escapeHtml(target.account_code)}</h2><p class="muted" style="font-size:11px;">Wpisz dokładny kod konta i nowe hasło. Wszystkie sesje tego konta zostaną unieważnione.</p><label class="label" for="admin-reset-confirmation">Potwierdź kod konta</label><input id="admin-reset-confirmation" class="input" autocomplete="off"><label class="label" for="admin-reset-password" style="margin-top:10px;">Nowe hasło (min. 8 znaków)</label><input id="admin-reset-password" class="input" type="password" minlength="8" autocomplete="new-password"><div style="display:flex;gap:8px;margin-top:12px;"><button class="btn btn-primary btn-small" data-action="confirm-admin-reset" data-target="${target.id}">Zresetuj hasło</button><button class="btn btn-secondary btn-small" data-close-modal>Anuluj</button></div>`);
+    }
+    async function confirmManagedAccountReset(targetId) {
+      const target=adminAccounts?.find(item=>item.id===targetId);
+      if(!target)return;
+      const confirmation=document.getElementById("admin-reset-confirmation").value;
+      const password=document.getElementById("admin-reset-password").value;
+      if(password.length<8)return notify("Hasło musi mieć co najmniej 8 znaków.","error");
+      const result=await callPrivilegedKoderFunction("account-admin",{
+        action:"reset_password",targetId,confirmAccountCode:confirmation,password
+      });
+      closeModal();
+      if(result.ok)notify("Hasło zmieniono; sesje konta zostały unieważnione.");
+      else notify("Reset hasła nie powiódł się.","error");
+    }
+    async function deleteManagedAccount(targetId) {
+      const target=adminAccounts?.find(item=>item.id===targetId);
+      if(!target)return;
+      const confirmation=window.prompt(`Aby usunąć konto, wpisz dokładny kod konta: ${target.account_code}`);
+      if(confirmation===null)return;
+      if(confirmation!==target.account_code)return notify("Kod potwierdzający nie pasuje.","error");
+      if(!window.confirm(`Trwale usunąć konto ${target.account_code}?`))return;
+      await callPrivilegedKoderFunction("account-admin",{
+        action:"delete_account",targetId,confirmAccountCode:confirmation
+      });
+      await refreshAdminAccounts();
+      notify("Konto zostało usunięte.");
+    }
+    async function refreshRecoveryAccounts() {
+      if(effectiveRole()!=="kody")return;
+      const result=await callPrivilegedKoderFunction("recovery-admin",{action:"list_accounts"});
+      recoveryAccounts=result.accounts||[];
+      render();
+    }
+    async function refreshRecoveryCodes() {
+      if(!selectedRecoveryAccount)return;
+      const result=await callPrivilegedKoderFunction("recovery-admin",{
+        action:"list_codes",targetId:selectedRecoveryAccount
+      });
+      recoveryCodes=result.codes||[];
+      render();
+    }
+    async function manageRecoveryCode(action) {
+      if(!selectedRecoveryAccount)return;
+      if(action==="rotate_codes"&&!window.confirm("Unieważnić wszystkie aktywne kody i utworzyć jeden nowy?"))return;
+      const result=await callPrivilegedKoderFunction("recovery-admin",{action,targetId:selectedRecoveryAccount});
+      recoveryCodes=action==="rotate_codes"?[]:recoveryCodes;
+      openModal(`<div class="eyebrow">Wyświetlany tylko raz</div><h2 style="font-size:20px;margin:7px 0 12px;">Nowy kod odzyskiwania</h2><p class="muted" style="font-size:11px;line-height:1.6;">Skopiuj i przekaż kod bezpiecznym kanałem. Nie można go ponownie odczytać z systemu.</p><code id="one-time-secret" style="display:block;overflow-wrap:anywhere;padding:14px;border:1px solid var(--line);border-radius:11px;">${escapeHtml(result.recoveryCode)}</code><div style="display:flex;gap:8px;margin-top:13px;"><button class="btn btn-secondary btn-small" data-action="copy-one-time">${icon("copy",12)} Kopiuj kod</button><button class="btn btn-primary btn-small" data-action="dismiss-one-time-code">Zamknij</button></div>`,true);
+      await refreshRecoveryCodes();
+    }
+    async function revokeRecoveryCode(codeId) {
+      if(!selectedRecoveryAccount||!window.confirm("Unieważnić ten kod odzyskiwania?"))return;
+      await callPrivilegedKoderFunction("recovery-admin",{action:"revoke_code",targetId:selectedRecoveryAccount,codeId});
+      await refreshRecoveryCodes();
+      notify("Kod został unieważniony.");
+    }
+    async function deleteCommunityComment(commentId) {
+      await callKoderFunction("app-data",{action:"delete_comment",commentId});
+      state.comments=state.comments.filter(item=>item.id!==commentId);
+      render();
+      notify("Komentarz został usunięty.");
+    }
+    function reportApiError(error) {
+      const messages={
+        supabase_not_configured:"Supabase nie jest skonfigurowany; logowanie i dane serwerowe są wyłączone.",
+        authentication_required:"Zaloguj się, aby wykonać tę operację.",
+        server_configuration_incomplete:"Brakuje wymaganych sekretów konfiguracji Supabase.",
+        allowed_origins_not_configured:"Skonfiguruj dozwolony origin witryny w sekretach Supabase.",
+        origin_not_allowed:"Ten adres witryny nie znajduje się na liście dozwolonych originów.",
+        account_code_reserved:"Ten kod konta jest zarezerwowany.",
+        account_code_unavailable:"Ten kod konta jest już używany lub niedostępny.",
+        invalid_credentials:"Nieprawidłowy kod konta lub hasło.",
+        invalid_account_code:"Podaj poprawny kod konta (maksymalnie 64 znaki).",
+        invalid_recovery_request:"Sprawdź kod odzyskiwania i nowe hasło.",
+        recovery_not_available:"Kod odzyskiwania jest nieprawidłowy, wykorzystany lub wygasł.",
+        recovery_code_limit:"Osiągnięto limit aktywnych kodów odzyskiwania. Wymień aktywne kody na jeden nowy.",
+        step_up_required:"Ta operacja wymaga potwierdzenia MFA.",
+        mfa_setup_required:"Najpierw skonfiguruj i zweryfikuj MFA dla tego konta.",
+        step_up_cancelled:"Operacja anulowana.",
+        confirmation_mismatch:"Wpisany kod konta nie pasuje.",
+        invalid_password:"Hasło musi mieć od 8 do 256 znaków.",
+        invalid_display_name:"Nazwa musi mieć od 2 do 32 znaków.",
+        invalid_test_role:"Nieprawidłowa rola konta testowego.",
+        invalid_target:"Nieprawidłowe konto docelowe.",
+        invalid_code_id:"Nieprawidłowy identyfikator kodu.",
+        active_code_not_found:"Aktywny kod nie został znaleziony.",
+        cannot_delete_self:"Nie można usunąć własnego konta.",
+        too_many_attempts:"Zbyt wiele prób. Odczekaj 15 minut i spróbuj ponownie.",
+        invalid_session:"Sesja wygasła. Zaloguj się ponownie.",
+        account_unavailable:"Konto jest wyłączone lub wygasło.",
+        invalid_history:"Nieprawidłowe dane historii.",
+        invalid_comment:"Komentarz musi mieć od 1 do 500 znaków.",
+        notepad_too_long:"Notatnik może zawierać maksymalnie 5000 znaków.",
+        invalid_support_message:"Wiadomość do pomocy musi mieć od 1 do 4000 znaków.",
+        invalid_staff_message:"Wiadomość zespołu musi mieć od 1 do 2000 znaków.",
+        comment_not_found:"Komentarz nie został znaleziony.",
+        support_thread_not_found:"Zgłoszenie nie zostało znalezione lub jest zamknięte.",
+        announcement_too_long:"Komunikat może mieć maksymalnie 1000 znaków.",
+        invalid_legacy_profile:"Nie udało się bezpiecznie przenieść ustawień profilu.",
+        profile_migration_account_mismatch:"Ustawienia można przenieść tylko do pasującego kodu konta.",
+        invalid_request:"Nieprawidłowe żądanie.",
+        request_too_large:"Żądanie przekracza dozwolony rozmiar.",
+        test_account_creation_failed:"Nie udało się utworzyć konta testowego.",
+        test_account_cleanup_failed:"Nie udało się bezpiecznie usunąć ani wyłączyć konta testowego. Skontaktuj się z administratorem.",
+        account_signup_cleanup_failed:"Rejestracja nie powiodła się, a usunięcie nieaktywnego konta wymaga sprawdzenia przez administratora.",
+        forbidden:"Brak uprawnień do tej operacji."
+      };
+      console.error("Operacja KODER nie powiodła się:",error);
+      notify(messages[error?.message]||"Operacja nie powiodła się. Sprawdź konfigurację serwera i spróbuj ponownie.","error");
+    }
+    async function initializeApp() {
+      sessionStorage.removeItem(SESSION_KEY);
+      saveState();
+      render();
+      window.addEventListener("koder-auth-error",event=>reportApiError(event.detail));
+      if(!isSupabaseConfigured())return;
+      try {
+        await initializeSupabaseApp(handleProfileChange);
+        if(!authProfile)await loadPublicData();
+        render();
+      } catch(error) { reportApiError(error); }
+    }
+    initializeApp();
   </script>
 </body>
 </html>
