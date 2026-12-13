@@ -244,6 +244,15 @@
       ["Ce","Cer",4,8],["Pr","Prazeodym",5,8],["Nd","Neodym",6,8],["Pm","Promet",7,8],["Sm","Samar",8,8],["Eu","Europ",9,8],["Gd","Gadolin",10,8],["Tb","Terb",11,8],["Dy","Dysproz",12,8],["Ho","Holm",13,8],["Er","Erb",14,8],["Tm","Tul",15,8],["Yb","Iterb",16,8],["Lu","Lutet",17,8],
       ["Th","Tor",4,9],["Pa","Protaktyn",5,9],["U","Uran",6,9],["Np","Neptun",7,9],["Pu","Pluton",8,9],["Am","Ameryk",9,9],["Cm","Kiur",10,9],["Bk","Berkel",11,9],["Cf","Kaliforn",12,9],["Es","Einstein",13,9],["Fm","Ferm",14,9],["Md","Mendelew",15,9],["No","Nobel",16,9],["Lr","Lorens",17,9]
     ].map(item => ({ symbol:item[0], name:item[1], group:item[2], period:item[3], number:ATOMIC_NUMBER.get(item[0]) }));
+    const CANDIDATES_BY_LETTER = new Map("ABCDEFGHIJKLMNOPQRSTUVWXYZ".split("").map(letter => [letter,[]]));
+    ELEMENTS.forEach(element => {
+      const letters = [...element.symbol.toUpperCase()];
+      if (letters.length === 1) {
+        CANDIDATES_BY_LETTER.get(letters[0]).push({ element, position:1 });
+        return;
+      }
+      letters.forEach((letter,index) => CANDIDATES_BY_LETTER.get(letter).push({ element, position:index+1 }));
+    });
 
     const SUPER = { "0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹" };
     const SUB = { "0":"₀","1":"₁","2":"₂","3":"₃","4":"₄","5":"₅","6":"₆","7":"₇","8":"₈","9":"₉" };
@@ -251,6 +260,8 @@
     let activeTab = "koder";
     let selectedProtocol = 1;
     let selectedMode = "encode";
+    let randomEncodingCacheKey = null;
+    let randomEncodingCacheValue = null;
     let historyFilter = "all";
     let supportOpen = false;
 
@@ -297,21 +308,21 @@
     const effectiveRole = () => state.roleEmulation || currentUser()?.role || "gość";
     const isAdmin = () => ["admin","admin2"].includes(effectiveRole());
     const isStaff = () => ["admin","admin2","moderator"].includes(effectiveRole());
+    const canUseProtocol3 = () => ["admin","admin2","owner","moderator","VIP"].includes(effectiveRole());
+    const canUseProtocol = protocol => protocol !== 3 || canUseProtocol3();
     const id = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
     const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[char]));
-    const normalizeText = value => value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/J/g,"I").replace(/[^A-Z\s]/g,"").replace(/\s/g," ");
-    const letterMap = (() => {
-      const map = {};
-      ELEMENTS.forEach(element => {
-        [...element.symbol.toUpperCase()].forEach((letter, index) => {
-          if (!map[letter]) map[letter] = { element, position:index+1 };
-        });
-      });
-      return map;
-    })();
+    const POLISH_LETTERS = { "Ą":"A","Ć":"C","Ę":"E","Ł":"L","Ń":"N","Ó":"O","Ś":"S","Ź":"Z","Ż":"Z" };
+    const cleanTxt = value => String(value ?? "").toUpperCase()
+      .replace(/[ĄĆĘŁŃÓŚŹŻ]/g,letter => POLISH_LETTERS[letter])
+      .replace(/J/g,"I")
+      .replace(/[^A-Z\s]/g,"")
+      .replace(/\s+/g," ")
+      .trim();
     function encodeLetter(letter, protocol) {
       if(letter==="Q") return protocol===1?"0.1":protocol===2?`0.0${SUPER[0]}`:`0.0${SUB[0]}`;
-      const entry = letterMap[letter];
+      const candidates = CANDIDATES_BY_LETTER.get(letter) || [];
+      const entry = candidates[Math.floor(Math.random()*candidates.length)];
       if (!entry) return "?";
       const {element, position} = entry;
       if (protocol === 1) return `${element.number}.${position}`;
@@ -319,7 +330,7 @@
       return `${element.period}.${element.group}${SUB[position]}`;
     }
     function encodeText(text, protocol) {
-      return normalizeText(text).split("").map(char => char === " " ? " / " : encodeLetter(char, protocol)).join(" ").replace(/ ?\/ ?/g,"  /  ").trim();
+      return cleanTxt(text).split(" ").filter(Boolean).map(word => [...word].map(char => encodeLetter(char, protocol)).join(" ")).join(" / ");
     }
     function decodeCode(text, protocol) {
       const tokens = text.trim().split(/\s+/);
@@ -340,17 +351,26 @@
             position = 1;
           }
         } else {
-          const digits = token.match(/\d+/g) || [];
-          if (protocol === 2) {
-            const group = Number(digits[0]);
-            const period = Number(digits[1]);
-            position = Number(digits[2] || findPositionFromUnicode(token) || 1);
-            element = ELEMENTS.find(item => item.group === group && item.period === period);
-          } else {
-            const period = Number(digits[0]);
-            const group = Number(digits[1]);
-            position = Number(digits[2] || findPositionFromUnicode(token) || 1);
-            element = ELEMENTS.find(item => item.period === period && item.group === group);
+          const unicodePosition = findPositionFromUnicode(token);
+          const coordinates = token.replace(/[⁰¹²³⁴⁵⁶⁷⁸⁹₀₁₂₃₄₅₆₇₈₉]/g,"").match(/^(\d{1,2})[.:/-](\d{1,3})(?:[.:/-]([12]))?$/);
+          if (coordinates) {
+            const first = Number(coordinates[1]);
+            const second = Number(coordinates[2]);
+            const plainPosition = Number(coordinates[3]) || null;
+            const findCoordinates = (coordinate, candidatePosition) => ELEMENTS.find(item =>
+              (protocol === 2 ? item.group === first && item.period === coordinate : item.period === first && item.group === coordinate)
+              && item.symbol.length >= candidatePosition
+            );
+            position = unicodePosition || plainPosition || 1;
+            element = findCoordinates(second,position);
+            if (!element && !unicodePosition && !plainPosition) {
+              const suffix = Number(coordinates[2].slice(-1));
+              const baseCoordinate = Number(coordinates[2].slice(0,-1));
+              if ([1,2].includes(suffix)) {
+                element = findCoordinates(baseCoordinate,suffix);
+                if (element) position = suffix;
+              }
+            }
           }
         }
         if (!element || ![1,2].includes(position) || !element.symbol[position-1]) { output.push("?"); continue; }
@@ -537,7 +557,7 @@
           <div style="display:flex;align-items:center;justify-content:space-between;gap:10px;margin-top:9px;"><span class="muted" style="font-size:10px;">Polskie znaki zostaną zamienione na ich podstawowe litery.</span><span id="char-count" class="muted" style="font-size:10px;">0 znaków</span></div>
           <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin-top:20px;">
             <div><div class="label" style="margin-bottom:7px;">Protokół</div><div style="display:flex;gap:5px;padding:4px;border:1px solid var(--line);border-radius:12px;background:rgba(148,163,184,.04);">
-              <button class="tab-button active" data-protocol="1">Kod 1</button><button class="tab-button" data-protocol="2">Kod 2</button><button class="tab-button" data-protocol="3">Kod 3</button>
+              <button class="tab-button ${selectedProtocol===1?"active":""}" data-protocol="1">Kod 1</button><button class="tab-button ${selectedProtocol===2?"active":""}" data-protocol="2">Kod 2</button><button class="tab-button ${selectedProtocol===3?"active":""}" data-protocol="3" ${canUseProtocol3()?"":'disabled title="Kod 3 jest dostępny dla administratorów, moderatorów i VIP-ów." aria-label="Kod 3 — dostęp ograniczony"'}>Kod 3${canUseProtocol3()?"":" 🔒"}</button>
             </div></div>
             <div style="display:flex;gap:8px;"><button class="btn btn-secondary" data-action="clear-input">${icon("eraser",15)} Wyczyść</button><button id="process-button" class="btn btn-primary" data-action="process">${icon(selectedMode==="encode"?"sparkles":"key-round",15)} ${selectedMode==="encode"?"Koduj tekst":"Dekoduj tekst"}</button></div>
           </div>
@@ -642,7 +662,7 @@
     function renderIcons() { if (window.lucide) window.lucide.createIcons({attrs:{"stroke-width":1.8}}); }
     function bindGlobalEvents() {
       document.querySelectorAll("[data-tab]").forEach(button=>button.addEventListener("click",()=>{const nextTab=button.dataset.tab;if(nextTab==="wsparcie"){supportOpen=!(activeTab==="wsparcie"&&supportOpen);activeTab=supportOpen?"wsparcie":"koder";}else{if(activeTab==="wsparcie")supportOpen=false;activeTab=nextTab;}render();}));
-      document.querySelectorAll("[data-protocol]").forEach(button=>button.addEventListener("click",()=>{selectedProtocol=Number(button.dataset.protocol);document.querySelectorAll("[data-protocol]").forEach(item=>item.classList.toggle("active",item===button));}));
+      document.querySelectorAll("[data-protocol]").forEach(button=>button.addEventListener("click",()=>{const protocol=Number(button.dataset.protocol);if(!canUseProtocol(protocol)){notify("Kod 3 jest dostępny wyłącznie dla administratorów, moderatorów i VIP-ów.","error");return;}selectedProtocol=protocol;document.querySelectorAll("[data-protocol]").forEach(item=>item.classList.toggle("active",item===button));}));
       document.querySelectorAll("[data-mode]").forEach(button=>button.addEventListener("click",()=>{selectedMode=button.dataset.mode;document.querySelectorAll("[data-mode]").forEach(item=>item.classList.toggle("active",item===button));const processButton=document.getElementById("process-button");processButton.innerHTML=`${icon(selectedMode==="encode"?"sparkles":"key-round",15)} ${selectedMode==="encode"?"Koduj tekst":"Dekoduj tekst"}`;renderIcons();}));
       document.querySelectorAll("[data-visual-preset]").forEach(button=>button.addEventListener("click",()=>setVisualPreset(button.dataset.visualPreset)));
       const input=document.getElementById("message-input");
@@ -671,16 +691,10 @@
     }
     function handleAction(action, button) {
       const user=currentUser();
-      if(action==="process") {
-        const input=document.getElementById("message-input");
-        if(!input.value.trim()){notify("Wpisz tekst, aby rozpocząć.", "error");input.focus();return;}
-        const result=selectedMode==="encode"?encodeText(input.value,selectedProtocol):decodeCode(input.value,selectedProtocol);
-        showResult(result,`Kod ${selectedProtocol} · ${selectedMode==="encode"?"zakodowana":"odszyfrowana"} wiadomość`);
-        return;
-      }
+      if(action==="process") { processEncoder(document.getElementById("message-input").value); return; }
       if(action==="clear-input") {document.getElementById("message-input").value="";document.getElementById("char-count").textContent="0 znaków";document.getElementById("result-card").style.display="none";return;}
       if(action==="copy-result") {copyText(document.getElementById("result-output").textContent);return;}
-      if(action==="decode-result") {const result=decodeCode(document.getElementById("result-output").textContent,selectedProtocol);showResult(result,`Kod ${selectedProtocol} · odszyfrowana wiadomość`);return;}
+      if(action==="decode-result") {if(!canUseProtocol(selectedProtocol)){notify("Kod 3 jest dostępny wyłącznie dla administratorów, moderatorów i VIP-ów.","error");return;}const result=decodeCode(document.getElementById("result-output").textContent,selectedProtocol);showResult(result,`Kod ${selectedProtocol} · odszyfrowana wiadomość`);return;}
       if(action==="save-result") {saveHistory();return;}
       if(action==="login") {openAuth("login");return;}
       if(action==="register") {openAuth("register");return;}
@@ -700,6 +714,29 @@
       if(action==="security-panel") {if(!isAdmin())return;openModal(securityModal());return;}
       if(action==="support-inbox") {if(!isStaff())return;const inbox=state.supportMessages.filter(item=>item.fromRole==="user");openModal(`<div class="eyebrow">Panel zespołu</div><h2 style="font-size:20px;margin:7px 0 15px;">Skrzynka zgłoszeń</h2><div class="scroll-list" style="display:grid;gap:8px;">${inbox.length?inbox.map(item=>`<div class="comment"><div style="font-size:11px;font-weight:700;">${escapeHtml(item.userName)} · ${new Date(item.createdAt).toLocaleString("pl-PL")}</div><div style="font-size:11px;line-height:1.5;margin:6px 0;">${escapeHtml(item.text)}</div><button class="btn btn-secondary btn-small" data-reply-support="${escapeHtml(item.threadId)}">Odpowiedz</button></div>`).join(""):`<div class="muted" style="font-size:11px;">Brak nowych zgłoszeń.</div>`}</div><button class="btn btn-secondary btn-small" data-close-modal style="margin-top:14px;">Zamknij</button>`,true);return;}
       if(action==="reset-app") {if(!isAdmin())return;if(confirm("Czy na pewno usunąć wszystkie dane lokalne KODER? Tej operacji nie można cofnąć.")){localStorage.removeItem(STORAGE_KEY);sessionStorage.removeItem(SESSION_KEY);location.reload();}return;}
+    }
+    function processEncoder(rawInput) {
+      if (!canUseProtocol(selectedProtocol)) {
+        notify("Kod 3 jest dostępny wyłącznie dla administratorów, moderatorów i VIP-ów.","error");
+        return null;
+      }
+      if (!rawInput.trim()) {
+        notify("Wpisz tekst, aby rozpocząć.","error");
+        document.getElementById("message-input").focus();
+        return null;
+      }
+      let result;
+      if (selectedMode === "encode") {
+        const cacheKey = JSON.stringify([currentUser()?.id || "guest",selectedProtocol,rawInput]);
+        if (cacheKey === randomEncodingCacheKey) result = randomEncodingCacheValue;
+        else {
+          result = encodeText(rawInput,selectedProtocol);
+          randomEncodingCacheKey = cacheKey;
+          randomEncodingCacheValue = result;
+        }
+      } else result = decodeCode(rawInput,selectedProtocol);
+      showResult(result,`Kod ${selectedProtocol} · ${selectedMode==="encode"?"zakodowana":"odszyfrowana"} wiadomość`);
+      return result;
     }
     function showResult(result,caption) {
       const card=document.getElementById("result-card");
