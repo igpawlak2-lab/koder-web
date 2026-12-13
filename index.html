@@ -1115,15 +1115,19 @@
     async function callPrivilegedKoderFunction(fnName, payload) {
       const action = payload?.action;
 
-      if (supabaseClient) {
-        const { data, error } = await supabaseClient.functions.invoke(fnName, { body: payload });
-        if (!error && data) return data;
+      if (supabaseClient && !["system-admin2", "system-kody"].includes(authProfile?.id)) {
+        try {
+          const { data, error } = await supabaseClient.functions.invoke(fnName, { body: payload });
+          if (!error && data) return data;
+        } catch (err) {
+          console.warn("Wywołanie funkcji Edge nie powiodło się, używam magazynu lokalnego:", err);
+        }
       }
 
       if (fnName === "account-admin") {
         if (!isAdmin()) throw new Error("forbidden");
         if (action === "set_announcement") {
-          if (supabaseClient) {
+          if (supabaseClient && !["system-admin2", "system-kody"].includes(authProfile?.id)) {
             await supabaseClient.from("app_settings").upsert({ key: "announcement", value: payload.content });
           } else {
             const mirror = getLocalCloudMirror();
@@ -1133,12 +1137,16 @@
           return { content: payload.content };
         }
         if (action === "list_accounts") {
-          if (supabaseClient) {
-            const { data } = await supabaseClient.from("profiles").select("*").order("created_at", { ascending: false });
-            return { accounts: data || [] };
-          }
           const mirror = getLocalCloudMirror();
-          return { accounts: Object.values(mirror.accounts || {}) };
+          const localAccounts = Object.values(mirror.accounts || {});
+          if (supabaseClient && !["system-admin2", "system-kody"].includes(authProfile?.id)) {
+            const { data } = await supabaseClient.from("profiles").select("*").order("created_at", { ascending: false });
+            const cloudAccounts = data || [];
+            const merged = new Map(localAccounts.map(a => [normalizeAccountCode(a.account_code), a]));
+            cloudAccounts.forEach(a => merged.set(normalizeAccountCode(a.account_code), a));
+            return { accounts: Array.from(merged.values()) };
+          }
+          return { accounts: localAccounts };
         }
         if (action === "create_test_account") {
           const cleanName = String(payload.displayName || "").trim();
@@ -1169,18 +1177,18 @@
           acc.password_hash = await sha256Hex(`${acc.normalized_code}:${payload.password}`);
           saveLocalCloudMirror(mirror);
           return { ok: true };
-        }
-        if (action === "set_role") {
+        if (action === "set_role" || action === "remove_role") {
           if (effectiveRole() !== "admin2") throw new Error("forbidden");
+          const nextRole = action === "remove_role" ? "user" : payload.role;
           const allowedRoles = ["user", "vip", "moderator", "admin2", "kody"];
-          if (!allowedRoles.includes(payload.role)) throw new Error("invalid_test_role");
-          if (supabaseClient) {
+          if (!allowedRoles.includes(nextRole)) throw new Error("invalid_test_role");
+          if (supabaseClient && !["system-admin2", "system-kody"].includes(authProfile?.id)) {
             try {
               const { error } = await supabaseClient
                 .from("profiles")
-                .update({ role: payload.role })
+                .update({ role: nextRole })
                 .eq("id", payload.targetId);
-              if (!error) return { ok: true, role: payload.role };
+              if (!error) return { ok: true, role: nextRole };
             } catch (err) {
               console.warn("Zmiana roli w chmurze nie powiodła się, aktualizuję magazyn lokalny:", err);
             }
@@ -1188,17 +1196,17 @@
           const mirror = getLocalCloudMirror();
           const entry = Object.entries(mirror.accounts || {}).find(([, a]) => a.id === payload.targetId);
           if (!entry) throw new Error("invalid_target");
-          entry[1].role = payload.role;
+          entry[1].role = nextRole;
           saveLocalCloudMirror(mirror);
           if (authProfile?.id === payload.targetId) {
-            authProfile = { ...authProfile, role: payload.role };
+            authProfile = { ...authProfile, role: nextRole };
             sessionStorage.setItem(CLOUD_SESSION_KEY, JSON.stringify({ profile: authProfile }));
           }
-          return { ok: true, role: payload.role };
+          return { ok: true, role: nextRole };
         }
         if (action === "delete_account") {
           if (payload.targetId === authProfile?.id) throw new Error("cannot_delete_self");
-          if (supabaseClient) {
+          if (supabaseClient && !["system-admin2", "system-kody"].includes(authProfile?.id)) {
             try {
               const { error } = await supabaseClient
                 .from("profiles")
@@ -1222,12 +1230,16 @@
       if (fnName === "recovery-admin") {
         if (effectiveRole() !== "kody") throw new Error("forbidden");
         if (action === "list_accounts") {
-          if (supabaseClient) {
-            const { data } = await supabaseClient.from("profiles").select("*").order("created_at", { ascending: false });
-            return { accounts: data || [] };
-          }
           const mirror = getLocalCloudMirror();
-          return { accounts: Object.values(mirror.accounts || {}) };
+          const localAccounts = Object.values(mirror.accounts || {});
+          if (supabaseClient && !["system-admin2", "system-kody"].includes(authProfile?.id)) {
+            const { data } = await supabaseClient.from("profiles").select("*").order("created_at", { ascending: false });
+            const cloudAccounts = data || [];
+            const merged = new Map(localAccounts.map(a => [normalizeAccountCode(a.account_code), a]));
+            cloudAccounts.forEach(a => merged.set(normalizeAccountCode(a.account_code), a));
+            return { accounts: Array.from(merged.values()) };
+          }
+          return { accounts: localAccounts };
         }
         if (action === "list_codes") {
           const mirror = getLocalCloudMirror();
@@ -1654,13 +1666,16 @@
       return `<div class="eyebrow">Przestrzeń premium</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Pracownia VIP</h1><p class="muted" style="font-size:12px;margin:0 0 18px;">Pełna mapa alfabetu dla wybranego protokołu, w tym litery techniczne.</p><div class="card" style="padding:17px;"><label class="label" for="vip-protocol">Protokół mapy</label><select class="select" id="vip-protocol">${[1,2,3].map(protocol=>`<option value="${protocol}" ${protocol===selectedProtocol?"selected":""}>Kod ${protocol}</option>`).join("")}</select><div id="vip-map" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:7px;margin-top:14px;">${alphabet.map(letter=>`<div class="stat-card" style="padding:10px;"><div style="font-size:12px;font-weight:800;">${letter}</div><div class="muted" style="font:10px/1.5 ui-monospace,monospace;margin-top:5px;">${escapeHtml(encodeLetter(letter,selectedProtocol))}</div></div>`).join("")}</div></div>`;
     }
     function renderAdmin() {
-      const canAssignRoles = effectiveRole() === "admin2";
+      const isAdmin2Panel = effectiveRole() === "admin2";
       const roleOptions = ["user", "vip", "moderator", "admin2", "kody"];
-      const rows=(adminAccounts||[]).map(account=>`<div class="history-row"><div style="min-width:0;flex:1;"><div style="font-size:12px;font-weight:700;">${escapeHtml(account.display_name)} <span class="pill">${escapeHtml(account.role)}</span></div><div class="muted" style="font-size:9px;margin-top:4px;">${escapeHtml(account.account_code)} · ${account.is_test_account?`test do ${new Date(account.expires_at).toLocaleTimeString("pl-PL")}`:"konto stałe"}</div></div><div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">${canAssignRoles?`<select class="select" style="width:auto;padding:5px 8px;font-size:11px;" data-admin-role-select="${account.id}">${roleOptions.map(r=>`<option value="${r}" ${account.role===r?"selected":""}>${r}</option>`).join("")}</select>`:""}<button class="btn btn-secondary btn-small" data-admin-reset="${account.id}">Resetuj hasło</button><button class="btn btn-danger btn-small" data-admin-delete="${account.id}">Usuń</button></div></div>`).join("");
-      return `<div class="eyebrow">Kontrola i moderacja</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Panel administracyjny</h1><p class="muted" style="font-size:12px;margin:0 0 18px;">Konto ADMIN2 może nadawać rangi, zmieniać hasła i usuwać konta bez konieczności wpisywania kodów.</p>
+      const rows=(adminAccounts||[]).map(account=>{
+        const hasSpecialRole = account.role && account.role !== "user";
+        return `<div class="history-row"><div style="min-width:0;flex:1;"><div style="font-size:12px;font-weight:700;">${escapeHtml(account.display_name)} <span class="pill">${escapeHtml(account.role)}</span></div><div class="muted" style="font-size:9px;margin-top:4px;">${escapeHtml(account.account_code)} · ${account.is_test_account?`test do ${new Date(account.expires_at).toLocaleTimeString("pl-PL")}`:"konto stałe"}</div></div><div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">${isAdmin2Panel?`<select class="select" style="width:auto;padding:5px 8px;font-size:11px;" data-admin-role-select="${account.id}">${roleOptions.map(r=>`<option value="${r}" ${account.role===r?"selected":""}>Ranga: ${r}</option>`).join("")}</select>${hasSpecialRole?`<button class="btn btn-secondary btn-small" data-admin-remove-role="${account.id}">Usuń rangę</button>`:""}`:""}<button class="btn btn-secondary btn-small" data-admin-reset="${account.id}">Resetuj hasło</button><button class="btn btn-danger btn-small" data-admin-delete="${account.id}">${isAdmin2Panel?"Usuń konto":"Usuń"}</button></div></div>`;
+      }).join("");
+      return `<div class="eyebrow">${isAdmin2Panel?"Panel ratunkowy ADMIN2":"Kontrola i moderacja"}</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">${isAdmin2Panel?"Panel ADMIN2 — konta i rangi":"Panel administracyjny"}</h1><p class="muted" style="font-size:12px;margin:0 0 18px;">${isAdmin2Panel?"Bezpośrednie nadawanie i usuwanie rang (powrót do rangi user) oraz usuwanie kont bez wpisywania kodów.":"Zarządzanie komunikatami, kontami testowymi i kontami użytkowników."}</p>
         <div class="card cyber-card" style="padding:16px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:10px;">Komunikat dla wszystkich</div><textarea class="textarea" id="announcement-input" style="min-height:75px;" maxlength="1000" placeholder="Wiadomość widoczna u góry aplikacji...">${escapeHtml(state.announcement||"")}</textarea><button class="btn btn-primary btn-small" data-action="save-announcement" style="margin-top:9px;">${icon("megaphone",13)} Zapisz komunikat</button></div>
         <div class="card cyber-card" style="padding:16px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:5px;">Konta testowe</div><p class="muted" style="font-size:10px;line-height:1.5;">Konto testowe traci dostęp po 20 minutach. Hasło losowe wyświetla się tylko raz.</p><div style="display:flex;flex-wrap:wrap;gap:7px;">${[["user","Użytkownik"],["vip","VIP"],["moderator","Moderator"]].map(([role,label])=>`<button class="btn btn-secondary btn-small" data-create-test="${role}">+ ${label}</button>`).join("")}</div></div>
-        <div class="card cyber-card" style="padding:16px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><div style="font-size:13px;font-weight:800;">Konta</div><button class="btn btn-secondary btn-small" data-action="refresh-admin">${icon("refresh-cw",12)} Odśwież</button></div><div class="scroll-list">${rows||`<div class="muted" style="font-size:11px;padding:14px;">${adminAccounts===null?"Ładowanie kont…":"Brak kont do wyświetlenia."}</div>`}</div></div>`;
+        <div class="card cyber-card" style="padding:16px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><div style="font-size:13px;font-weight:800;">${isAdmin2Panel?"Zarządzanie kontami i rangami (ADMIN2)":"Konta"}</div><button class="btn btn-secondary btn-small" data-action="refresh-admin">${icon("refresh-cw",12)} Odśwież</button></div><div class="scroll-list">${rows||`<div class="muted" style="font-size:11px;padding:14px;">${adminAccounts===null?"Ładowanie kont…":"Brak kont do wyświetlenia."}</div>`}</div></div>`;
     }
 
     function renderRecoveryAdmin() {
@@ -1688,6 +1703,7 @@
       document.querySelectorAll("[data-delete-comment]").forEach(button=>button.addEventListener("click",()=>{void deleteCommunityComment(button.dataset.deleteComment).catch(reportApiError);}));
       document.querySelectorAll("[data-create-test]").forEach(button=>button.addEventListener("click",()=>{void createTestAccount(button.dataset.createTest).catch(reportApiError);}));
       document.querySelectorAll("[data-admin-role-select]").forEach(select=>select.addEventListener("change",()=>{void assignManagedAccountRole(select.dataset.adminRoleSelect,select.value).catch(reportApiError);}));
+      document.querySelectorAll("[data-admin-remove-role]").forEach(button=>button.addEventListener("click",()=>{void removeManagedAccountRole(button.dataset.adminRemoveRole).catch(reportApiError);}));
       document.querySelectorAll("[data-admin-reset]").forEach(button=>button.addEventListener("click",()=>{void resetManagedAccount(button.dataset.adminReset).catch(reportApiError);}));
       document.querySelectorAll("[data-admin-delete]").forEach(button=>button.addEventListener("click",()=>{void deleteManagedAccount(button.dataset.adminDelete).catch(reportApiError);}));
       document.querySelectorAll("[data-recovery-select]").forEach(button=>button.addEventListener("click",()=>{selectedRecoveryAccount=button.dataset.recoverySelect;void refreshRecoveryCodes().catch(reportApiError);}));
@@ -2117,16 +2133,14 @@ create table if not exists public.recovery_codes (
       await refreshAdminAccounts();
       notify(`Nadano rangę ${role}.`);
     }
-    async function refreshRecoveryAccounts() {
-      if(effectiveRole()!=="kody")return;
-      const result=await callPrivilegedKoderFunction("recovery-admin",{action:"list_accounts"});
-      recoveryAccounts=result.accounts||[];
-      render();
-      for(const account of recoveryAccounts){
-        const secCode=await generateAccountSecureCode(account);
-        const badge=document.querySelector(`[data-sec-code-for="${CSS.escape(account.id)}"]`);
-        if(badge)badge.textContent=secCode;
-      }
+    async function removeManagedAccountRole(targetId) {
+      if(effectiveRole()!=="admin2")return notify("Tylko konto admin2 może usuwać rangi.","error");
+      await callPrivilegedKoderFunction("account-admin",{
+        action:"remove_role",targetId
+      });
+      await refreshAdminAccounts();
+      notify("Usunięto rangę (przywrócono rolę user).");
+    }
     }
     async function refreshRecoveryCodes() {
       if(!selectedRecoveryAccount)return;
