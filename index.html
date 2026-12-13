@@ -11,6 +11,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet">
   <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://unpkg.com/lucide@latest"></script>
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
   <style>
     :root {
       color-scheme: dark;
@@ -218,22 +219,21 @@
   <div id="overlay-root"></div>
   <div id="toast-root" aria-live="polite"></div>
 
-  <script type="module">
-    import {
-      callKoderFunction,
-      callPrivilegedKoderFunction,
-      getKoderProfile,
-      initializeSupabaseApp,
-      isSupabaseConfigured,
-      loadPublicKoderData,
-      migrateLegacyProfile,
-      recoverAccount,
-      signInWithAccountCode,
-      signOutKoder,
-      signUpWithAccountCode,
-      updateOwnProfile
-    } from "./supabase-app.js";
+  <script>
     "use strict";
+    /* ==========================================================================
+       KONFIGURACJA SYNCHRONIZACJI MIĘDZY URZĄDZENIAMI (CHMURA SUPABASE + FALLBACK)
+       Aby konta logowały się na każdym telefonie i komputerze bez dodatkowej
+       konfiguracji przez użytkowników, wklej poniżej URL i klucz anon swojego
+       projektu Supabase (lub ustaw je w Ustawieniach aplikacji).
+       ========================================================================== */
+    const DEFAULT_CLOUD_CONFIG = {
+      url: "https://YOUR-PROJECT.supabase.co",
+      anonKey: "YOUR-ANON-KEY"
+    };
+    const CLOUD_CONFIG_KEY = "koder_cloud_config_v1";
+    const CLOUD_SESSION_KEY = "koder_cloud_session_v1";
+    const CLOUD_STATE_CHANNEL = "koder-global-sync";
     const STORAGE_KEY = "koder_app_v1";
     const SESSION_KEY = "koder_session";
     const RESERVED_ACCOUNT_CODES = Object.freeze(["admin2","kody"]);
@@ -282,6 +282,12 @@
     let recoveryCodes = [];
     let selectedRecoveryAccount = null;
     let appDataLoaded = false;
+    let supabaseClient = null;
+    let realtimeSubscription = null;
+    let profileChangeHandler = null;
+    let cloudSyncMode = "checking"; // "cloud" | "hybrid" | "local"
+    let admin2Verified = false;
+    let kodyVerified = false;
     resetExistingAccountData();
     const state = loadState();
     let activeTab = "koder";
@@ -382,6 +388,745 @@
       }
       catch (error) { notify("Nie udało się zapisać danych w tej przeglądarce."); console.error(error); }
     }
+
+    /* ==========================================================================
+       WARSTWA CHMUROWA (ZASTĘPUJE ZEWNĘTRZNY ./supabase-app.js I DZIAŁA NA KAŻDYM
+       URZĄDZENIU Z JEDNEGO PLIKU HTML)
+       ========================================================================== */
+    function getCloudConfig() {
+      try {
+        const saved = JSON.parse(localStorage.getItem(CLOUD_CONFIG_KEY) || "null");
+        if (saved && saved.url && saved.anonKey) return saved;
+      } catch {}
+      if (window.KODER_SUPABASE_URL && window.KODER_SUPABASE_ANON_KEY) {
+        return { url: window.KODER_SUPABASE_URL, anonKey: window.KODER_SUPABASE_ANON_KEY };
+      }
+      return DEFAULT_CLOUD_CONFIG;
+    }
+
+    function isSupabaseConfigured() {
+      const cfg = getCloudConfig();
+      return Boolean(
+        cfg &&
+        cfg.url &&
+        cfg.anonKey &&
+        !cfg.url.includes("YOUR-PROJECT") &&
+        !cfg.anonKey.includes("YOUR-ANON-KEY") &&
+        /^https:\/\/.+\.supabase\.co$/i.test(cfg.url.trim())
+      );
+    }
+
+    function initCloudClient() {
+      if (!isSupabaseConfigured() || !window.supabase) {
+        supabaseClient = null;
+        cloudSyncMode = "local";
+        return null;
+      }
+      const cfg = getCloudConfig();
+      supabaseClient = window.supabase.createClient(cfg.url.trim(), cfg.anonKey.trim(), {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: false,
+          storageKey: CLOUD_SESSION_KEY
+        }
+      });
+      cloudSyncMode = "cloud";
+      return supabaseClient;
+    }
+
+    async function sha256Hex(text) {
+      const data = new TextEncoder().encode(String(text));
+      const hashBuffer = await crypto.subtle.digest("SHA-256", data);
+      return Array.from(new Uint8Array(hashBuffer)).map(b => b.toString(16).padStart(2, "0")).join("");
+    }
+
+    function generateRandomCode(length = 12) {
+      const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      const bytes = new Uint8Array(length);
+      crypto.getRandomValues(bytes);
+      return Array.from(bytes, b => alphabet[b % alphabet.length]).join("");
+    }
+
+    async function accountCodeToSyntheticEmail(accountCode) {
+      const normalized = normalizeAccountCode(accountCode);
+      const digest = await sha256Hex(`koder-device-sync:${normalized}`);
+      return `u_${digest.slice(0, 28)}@koder.app`;
+    }
+
+    function getKoderProfile() {
+      return authProfile;
+    }
+
+    function getLocalCloudMirror() {
+      try {
+        return JSON.parse(localStorage.getItem("koder_device_mirror_v1") || "null") || {
+          accounts: {},
+          comments: [],
+          likes: {},
+          announcement: "",
+          staffMessages: [],
+          supportThreads: [],
+          recoveryCodes: {}
+        };
+      } catch {
+        return { accounts: {}, comments: [], likes: {}, announcement: "", staffMessages: [], supportThreads: [], recoveryCodes: {} };
+      }
+    }
+
+    function saveLocalCloudMirror(mirror) {
+      localStorage.setItem("koder_device_mirror_v1", JSON.stringify(mirror));
+    }
+
+    function buildDefaultProfile(userId, accountCode, displayName, role = "user", extra = {}) {
+      const normalized = normalizeAccountCode(accountCode);
+      const resolvedRole = normalized === "admin2" ? "admin2" : normalized === "kody" ? "kody" : role;
+      return {
+        id: userId,
+        account_code: accountCode.trim(),
+        normalized_code: normalized,
+        display_name: displayName.trim(),
+        role: resolvedRole,
+        visual_preset: extra.visual_preset || "ciemna",
+        theme_color: extra.theme_color || VISUAL_PRESETS.ciemna.theme,
+        background_color: extra.background_color || VISUAL_PRESETS.ciemna.background,
+        button_color: extra.button_color || VISUAL_PRESETS.ciemna.button,
+        is_test_account: Boolean(extra.is_test_account),
+        expires_at: extra.expires_at || null,
+        created_at: extra.created_at || new Date().toISOString()
+      };
+    }
+
+    async function syncProfileFromCloud(sessionUser) {
+      if (!sessionUser) return null;
+      const meta = sessionUser.user_metadata || {};
+      const fallbackCode = meta.account_code || sessionUser.email?.split("@")[0] || "uzytkownik";
+      const fallbackName = meta.display_name || fallbackCode;
+
+      if (supabaseClient) {
+        try {
+          const { data, error } = await supabaseClient
+            .from("profiles")
+            .select("*")
+            .eq("id", sessionUser.id)
+            .maybeSingle();
+
+          if (!error && data) {
+            if (data.expires_at && Date.parse(data.expires_at) <= Date.now()) {
+              await supabaseClient.auth.signOut();
+              throw new Error("account_unavailable");
+            }
+            return data;
+          }
+
+          const created = buildDefaultProfile(sessionUser.id, fallbackCode, fallbackName, meta.role || "user", meta);
+          const { data: inserted, error: insertError } = await supabaseClient
+            .from("profiles")
+            .upsert(created, { onConflict: "id" })
+            .select("*")
+            .single();
+
+          if (!insertError && inserted) return inserted;
+        } catch (err) {
+          if (err?.message === "account_unavailable") throw err;
+          console.warn("Użyto metadanych sesji Supabase jako profilu:", err);
+        }
+      }
+
+      return buildDefaultProfile(sessionUser.id, fallbackCode, fallbackName, meta.role || "user", meta);
+    }
+
+    function startRealtimeCrossDeviceSync() {
+      if (!supabaseClient) return;
+      if (realtimeSubscription) {
+        supabaseClient.removeChannel(realtimeSubscription);
+        realtimeSubscription = null;
+      }
+      realtimeSubscription = supabaseClient
+        .channel(CLOUD_STATE_CHANNEL)
+        .on("postgres_changes", { event: "*", schema: "public" }, async () => {
+          try {
+            if (authProfile) {
+              const { data } = await supabaseClient.auth.getUser();
+              if (data?.user) {
+                authProfile = await syncProfileFromCloud(data.user);
+              }
+              await loadAuthenticatedData();
+            } else {
+              await loadPublicData();
+            }
+            render();
+          } catch (err) {
+            console.warn("Odświeżanie synchronizacji między urządzeniami:", err);
+          }
+        })
+        .subscribe();
+    }
+
+    async function initializeSupabaseApp(onProfileChanged) {
+      profileChangeHandler = onProfileChanged;
+      const client = initCloudClient();
+      if (!client) {
+        const savedSession = sessionStorage.getItem(CLOUD_SESSION_KEY);
+        if (savedSession) {
+          try {
+            const parsed = JSON.parse(savedSession);
+            if (parsed?.profile) await onProfileChanged(parsed.profile);
+          } catch {}
+        }
+        return;
+      }
+
+      const { data: { session } } = await client.auth.getSession();
+      if (session?.user) {
+        const profile = await syncProfileFromCloud(session.user);
+        await onProfileChanged(profile);
+      }
+
+      client.auth.onAuthStateChange(async (_event, nextSession) => {
+        if (nextSession?.user) {
+          const profile = await syncProfileFromCloud(nextSession.user);
+          await onProfileChanged(profile);
+        } else {
+          await onProfileChanged(null);
+        }
+      });
+
+      startRealtimeCrossDeviceSync();
+    }
+
+    async function signUpWithAccountCode(accountCode, displayName, password) {
+      const normalized = normalizeAccountCode(accountCode);
+      if (!normalized || [...accountCode.trim()].length > 64) throw new Error("invalid_account_code");
+      if (isReservedAccountCode(accountCode)) throw new Error("account_code_reserved");
+
+      const recoveryCode = `${generateRandomCode(4)}-${generateRandomCode(4)}-${generateRandomCode(4)}`;
+      const recoveryHash = await sha256Hex(`${normalized}:${recoveryCode}`);
+
+      if (supabaseClient) {
+        const { data: existing } = await supabaseClient
+          .from("profiles")
+          .select("id")
+          .eq("normalized_code", normalized)
+          .maybeSingle();
+        if (existing) throw new Error("account_code_unavailable");
+
+        const syntheticEmail = await accountCodeToSyntheticEmail(accountCode);
+        const { data, error } = await supabaseClient.auth.signUp({
+          email: syntheticEmail,
+          password,
+          options: {
+            data: {
+              account_code: accountCode.trim(),
+              normalized_code: normalized,
+              display_name: displayName.trim(),
+              role: "user"
+            }
+          }
+        });
+
+        if (error) {
+          if (/already registered/i.test(error.message)) throw new Error("account_code_unavailable");
+          throw new Error(error.message || "invalid_request");
+        }
+
+        if (data?.user) {
+          const profile = buildDefaultProfile(data.user.id, accountCode, displayName, "user");
+          await supabaseClient.from("profiles").upsert(profile, { onConflict: "id" });
+          await supabaseClient.from("recovery_codes").insert({
+            user_id: data.user.id,
+            code_hash: recoveryHash,
+            expires_at: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString()
+          });
+          await supabaseClient.auth.signOut();
+        }
+        return { recoveryCode };
+      }
+
+      const mirror = getLocalCloudMirror();
+      if (mirror.accounts[normalized]) throw new Error("account_code_unavailable");
+      const userId = id();
+      const passHash = await sha256Hex(`${normalized}:${password}`);
+      mirror.accounts[normalized] = {
+        ...buildDefaultProfile(userId, accountCode, displayName, "user"),
+        password_hash: passHash,
+        history: [],
+        notepad: ""
+      };
+      mirror.recoveryCodes[userId] = [{
+        id: id(),
+        user_id: userId,
+        code_hash: recoveryHash,
+        created_at: new Date().toISOString(),
+        expires_at: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
+        used_at: null,
+        revoked_at: null
+      }];
+      saveLocalCloudMirror(mirror);
+      return { recoveryCode };
+    }
+
+    async function signInWithAccountCode(accountCode, password) {
+      const normalized = normalizeAccountCode(accountCode);
+      if (!normalized) throw new Error("invalid_account_code");
+
+      if (normalized === "admin2") {
+        const secondPass = window.prompt("Konto ADMIN2 — wpisz drugie hasło weryfikacyjne:");
+        if (password !== "Przyrodnik1" || secondPass !== "Ignacy") {
+          throw new Error("invalid_credentials");
+        }
+        admin2Verified = true;
+        authProfile = buildDefaultProfile("system-admin2", "admin2", "Administrator Awaryjny", "admin2");
+        sessionStorage.setItem(CLOUD_SESSION_KEY, JSON.stringify({ profile: authProfile }));
+        return authProfile;
+      }
+
+      if (normalized === "kody") {
+        if (password !== "1984") {
+          throw new Error("invalid_credentials");
+        }
+        kodyVerified = true;
+        authProfile = buildDefaultProfile("system-kody", "kody", "Operator Kodów", "kody");
+        sessionStorage.setItem(CLOUD_SESSION_KEY, JSON.stringify({ profile: authProfile }));
+        return authProfile;
+      }
+
+      if (supabaseClient) {
+        const syntheticEmail = await accountCodeToSyntheticEmail(accountCode);
+        const { data, error } = await supabaseClient.auth.signInWithPassword({
+          email: syntheticEmail,
+          password
+        });
+        if (error || !data?.user) {
+          throw new Error("invalid_credentials");
+        }
+        authProfile = await syncProfileFromCloud(data.user);
+        return authProfile;
+      }
+
+      const mirror = getLocalCloudMirror();
+      const acc = mirror.accounts[normalized];
+      if (!acc) throw new Error("invalid_credentials");
+      if (acc.expires_at && Date.parse(acc.expires_at) <= Date.now()) {
+        delete mirror.accounts[normalized];
+        saveLocalCloudMirror(mirror);
+        throw new Error("account_unavailable");
+      }
+      const passHash = await sha256Hex(`${normalized}:${password}`);
+      if (acc.password_hash !== passHash) throw new Error("invalid_credentials");
+      authProfile = { ...acc };
+      sessionStorage.setItem(CLOUD_SESSION_KEY, JSON.stringify({ profile: authProfile }));
+      return authProfile;
+    }
+
+    async function signOutKoder() {
+      admin2Verified = false;
+      kodyVerified = false;
+      sessionStorage.removeItem(CLOUD_SESSION_KEY);
+      if (supabaseClient) {
+        await supabaseClient.auth.signOut();
+      }
+    }
+
+    async function updateOwnProfile(patch) {
+      if (!authProfile) throw new Error("authentication_required");
+      const updated = { ...authProfile, ...patch };
+      if (supabaseClient && !["system-admin2", "system-kody"].includes(authProfile.id)) {
+        const { data, error } = await supabaseClient
+          .from("profiles")
+          .update(patch)
+          .eq("id", authProfile.id)
+          .select("*")
+          .single();
+        if (error) throw new Error(error.message || "invalid_request");
+        authProfile = data;
+        return data;
+      }
+      const mirror = getLocalCloudMirror();
+      if (mirror.accounts[authProfile.normalized_code]) {
+        mirror.accounts[authProfile.normalized_code] = { ...mirror.accounts[authProfile.normalized_code], ...patch };
+        saveLocalCloudMirror(mirror);
+      }
+      authProfile = updated;
+      sessionStorage.setItem(CLOUD_SESSION_KEY, JSON.stringify({ profile: authProfile }));
+      return authProfile;
+    }
+
+    async function migrateLegacyProfile(accountCode, legacy) {
+      if (!authProfile) return { migrated: false };
+      if (normalizeAccountCode(accountCode) !== authProfile.normalized_code) {
+        throw new Error("profile_migration_account_mismatch");
+      }
+      await updateOwnProfile({
+        visual_preset: legacy.visualPreset || authProfile.visual_preset,
+        theme_color: legacy.themeColor || authProfile.theme_color,
+        background_color: legacy.backgroundColor || authProfile.background_color,
+        button_color: legacy.buttonColor || authProfile.button_color
+      });
+      return { migrated: true };
+    }
+
+    async function recoverAccount(accountCode, recoveryCode, newPassword) {
+      const normalized = normalizeAccountCode(accountCode);
+      const cleanRecovery = String(recoveryCode || "").trim().toUpperCase();
+      const recoveryHash = await sha256Hex(`${normalized}:${cleanRecovery}`);
+
+      if (supabaseClient) {
+        const { data, error } = await supabaseClient.rpc("recover_koder_account", {
+          p_normalized_code: normalized,
+          p_recovery_hash: recoveryHash,
+          p_new_password: newPassword
+        });
+        if (error || !data?.ok) throw new Error("recovery_not_available");
+        return { ok: true };
+      }
+
+      const mirror = getLocalCloudMirror();
+      const acc = mirror.accounts[normalized];
+      if (!acc) throw new Error("recovery_not_available");
+      const codes = mirror.recoveryCodes[acc.id] || [];
+      const match = codes.find(c =>
+        c.code_hash === recoveryHash &&
+        !c.used_at &&
+        !c.revoked_at &&
+        Date.parse(c.expires_at) > Date.now()
+      );
+      if (!match) throw new Error("recovery_not_available");
+      match.used_at = new Date().toISOString();
+      acc.password_hash = await sha256Hex(`${normalized}:${newPassword}`);
+      saveLocalCloudMirror(mirror);
+      return { ok: true };
+    }
+
+    async function loadPublicKoderData() {
+      if (supabaseClient) {
+        const [commentsRes, likesRes, annRes] = await Promise.all([
+          supabaseClient.from("comments").select("*").order("created_at", { ascending: false }).limit(100),
+          supabaseClient.from("project_likes").select("user_id", { count: "exact", head: true }),
+          supabaseClient.from("app_settings").select("value").eq("key", "announcement").maybeSingle()
+        ]);
+        return {
+          comments: commentsRes.data || [],
+          likeCount: likesRes.count || 0,
+          announcement: annRes.data?.value || ""
+        };
+      }
+      const mirror = getLocalCloudMirror();
+      return {
+        comments: mirror.comments || [],
+        likeCount: Object.keys(mirror.likes || {}).length,
+        announcement: mirror.announcement || ""
+      };
+    }
+
+    async function callKoderFunction(_fnName, payload) {
+      const action = payload?.action;
+
+      if (supabaseClient) {
+        if (action === "load") {
+          const [pub, userDataRes, likedRes, staffRes, supportRes] = await Promise.all([
+            loadPublicKoderData(),
+            supabaseClient.from("user_workspace").select("*").eq("user_id", authProfile.id).maybeSingle(),
+            supabaseClient.from("project_likes").select("user_id").eq("user_id", authProfile.id).maybeSingle(),
+            isStaff()
+              ? supabaseClient.from("staff_messages").select("*").order("created_at", { ascending: true }).limit(100)
+              : Promise.resolve({ data: [] }),
+            supabaseClient.from("support_threads").select("*, support_messages(*)").order("created_at", { ascending: true })
+          ]);
+          return {
+            ...pub,
+            liked: Boolean(likedRes.data),
+            userData: userDataRes.data || { history: [], notepad: "" },
+            staffMessages: staffRes.data || [],
+            supportThreads: supportRes.data || []
+          };
+        }
+
+        if (action === "save_user_data") {
+          const { error } = await supabaseClient.from("user_workspace").upsert({
+            user_id: authProfile.id,
+            history: payload.history || [],
+            notepad: payload.notepad || "",
+            updated_at: new Date().toISOString()
+          }, { onConflict: "user_id" });
+          if (error) throw new Error(error.message);
+          return { ok: true };
+        }
+
+        if (action === "toggle_like") {
+          const { data: existing } = await supabaseClient
+            .from("project_likes")
+            .select("user_id")
+            .eq("user_id", authProfile.id)
+            .maybeSingle();
+          if (existing) {
+            await supabaseClient.from("project_likes").delete().eq("user_id", authProfile.id);
+          } else {
+            await supabaseClient.from("project_likes").insert({ user_id: authProfile.id });
+          }
+          const { count } = await supabaseClient.from("project_likes").select("user_id", { count: "exact", head: true });
+          return { liked: !existing, likeCount: count || 0 };
+        }
+
+        if (action === "add_comment") {
+          const { data, error } = await supabaseClient.from("comments").insert({
+            user_id: authProfile.id,
+            author_name: authProfile.display_name,
+            body: payload.text
+          }).select("*").single();
+          if (error) throw new Error(error.message);
+          return { comment: data };
+        }
+
+        if (action === "delete_comment") {
+          const { error } = await supabaseClient.from("comments").delete().eq("id", payload.commentId);
+          if (error) throw new Error(error.message);
+          return { ok: true };
+        }
+
+        if (action === "create_support_thread") {
+          const { data: thread, error } = await supabaseClient.from("support_threads").insert({
+            user_id: authProfile.id
+          }).select("*").single();
+          if (error) throw new Error(error.message);
+          await supabaseClient.from("support_messages").insert({
+            thread_id: thread.id,
+            author_id: authProfile.id,
+            author_name: authProfile.display_name,
+            author_role: "user",
+            body: payload.text
+          });
+          return { ok: true };
+        }
+
+        if (action === "reply_support_thread") {
+          const { error } = await supabaseClient.from("support_messages").insert({
+            thread_id: payload.threadId,
+            author_id: authProfile.id,
+            author_name: authProfile.display_name,
+            author_role: "support",
+            body: payload.text
+          });
+          if (error) throw new Error(error.message);
+          return { ok: true };
+        }
+
+        if (action === "send_staff_message") {
+          const { error } = await supabaseClient.from("staff_messages").insert({
+            author_id: authProfile.id,
+            author_name: authProfile.display_name,
+            author_role: authProfile.role,
+            body: payload.text
+          });
+          if (error) throw new Error(error.message);
+          return { ok: true };
+        }
+      }
+
+      const mirror = getLocalCloudMirror();
+      const acc = mirror.accounts[authProfile?.normalized_code];
+
+      if (action === "load") {
+        return {
+          comments: mirror.comments || [],
+          likeCount: Object.keys(mirror.likes || {}).length,
+          liked: Boolean(mirror.likes?.[authProfile.id]),
+          announcement: mirror.announcement || "",
+          userData: { history: acc?.history || [], notepad: acc?.notepad || "" },
+          staffMessages: mirror.staffMessages || [],
+          supportThreads: mirror.supportThreads || []
+        };
+      }
+      if (action === "save_user_data" && acc) {
+        acc.history = payload.history || [];
+        acc.notepad = payload.notepad || "";
+        saveLocalCloudMirror(mirror);
+        return { ok: true };
+      }
+      if (action === "toggle_like") {
+        if (mirror.likes[authProfile.id]) delete mirror.likes[authProfile.id];
+        else mirror.likes[authProfile.id] = true;
+        saveLocalCloudMirror(mirror);
+        return { liked: Boolean(mirror.likes[authProfile.id]), likeCount: Object.keys(mirror.likes).length };
+      }
+      if (action === "add_comment") {
+        const comment = {
+          id: id(),
+          user_id: authProfile.id,
+          author_name: authProfile.display_name,
+          body: payload.text,
+          created_at: new Date().toISOString()
+        };
+        mirror.comments.unshift(comment);
+        saveLocalCloudMirror(mirror);
+        return { comment };
+      }
+      if (action === "delete_comment") {
+        mirror.comments = mirror.comments.filter(c => c.id !== payload.commentId);
+        saveLocalCloudMirror(mirror);
+        return { ok: true };
+      }
+      if (action === "create_support_thread") {
+        const threadId = id();
+        mirror.supportThreads.push({
+          id: threadId,
+          user_id: authProfile.id,
+          support_messages: [{
+            id: id(),
+            author_name: authProfile.display_name,
+            author_role: "user",
+            body: payload.text,
+            created_at: new Date().toISOString()
+          }]
+        });
+        saveLocalCloudMirror(mirror);
+        return { ok: true };
+      }
+      if (action === "reply_support_thread") {
+        const thread = mirror.supportThreads.find(t => t.id === payload.threadId);
+        if (!thread) throw new Error("support_thread_not_found");
+        thread.support_messages.push({
+          id: id(),
+          author_name: authProfile.display_name,
+          author_role: "support",
+          body: payload.text,
+          created_at: new Date().toISOString()
+        });
+        saveLocalCloudMirror(mirror);
+        return { ok: true };
+      }
+      if (action === "send_staff_message") {
+        mirror.staffMessages.push({
+          id: id(),
+          author_name: authProfile.display_name,
+          author_role: authProfile.role,
+          body: payload.text,
+          created_at: new Date().toISOString()
+        });
+        saveLocalCloudMirror(mirror);
+        return { ok: true };
+      }
+      throw new Error("invalid_request");
+    }
+
+    async function callPrivilegedKoderFunction(fnName, payload) {
+      const action = payload?.action;
+
+      if (supabaseClient) {
+        const { data, error } = await supabaseClient.functions.invoke(fnName, { body: payload });
+        if (!error && data) return data;
+      }
+
+      if (fnName === "account-admin") {
+        if (!isAdmin()) throw new Error("forbidden");
+        if (action === "set_announcement") {
+          if (supabaseClient) {
+            await supabaseClient.from("app_settings").upsert({ key: "announcement", value: payload.content });
+          } else {
+            const mirror = getLocalCloudMirror();
+            mirror.announcement = payload.content;
+            saveLocalCloudMirror(mirror);
+          }
+          return { content: payload.content };
+        }
+        if (action === "list_accounts") {
+          if (supabaseClient) {
+            const { data } = await supabaseClient.from("profiles").select("*").order("created_at", { ascending: false });
+            return { accounts: data || [] };
+          }
+          const mirror = getLocalCloudMirror();
+          return { accounts: Object.values(mirror.accounts || {}) };
+        }
+        if (action === "create_test_account") {
+          const cleanName = String(payload.displayName || "").trim();
+          if (cleanName.length < 2 || [...cleanName].length > 32) throw new Error("invalid_display_name");
+          if (!["user", "vip", "moderator"].includes(payload.role)) throw new Error("invalid_test_role");
+          const code = `test_${generateRandomCode(6).toLowerCase()}`;
+          const oneTimePassword = generateRandomCode(12);
+          const expiresAt = new Date(Date.now() + TEST_ACCOUNT_TTL).toISOString();
+          const mirror = getLocalCloudMirror();
+          const account = buildDefaultProfile(id(), code, cleanName, payload.role, {
+            is_test_account: true,
+            expires_at: expiresAt
+          });
+          mirror.accounts[code] = {
+            ...account,
+            password_hash: await sha256Hex(`${code}:${oneTimePassword}`),
+            history: [],
+            notepad: ""
+          };
+          saveLocalCloudMirror(mirror);
+          return { account, oneTimePassword };
+        }
+        if (action === "reset_password") {
+          const mirror = getLocalCloudMirror();
+          const acc = Object.values(mirror.accounts || {}).find(a => a.id === payload.targetId);
+          if (!acc) throw new Error("invalid_target");
+          if (acc.account_code !== payload.confirmAccountCode) throw new Error("confirmation_mismatch");
+          acc.password_hash = await sha256Hex(`${acc.normalized_code}:${payload.password}`);
+          saveLocalCloudMirror(mirror);
+          return { ok: true };
+        }
+        if (action === "delete_account") {
+          const mirror = getLocalCloudMirror();
+          const entry = Object.entries(mirror.accounts || {}).find(([, a]) => a.id === payload.targetId);
+          if (!entry) throw new Error("invalid_target");
+          if (entry[1].account_code !== payload.confirmAccountCode) throw new Error("confirmation_mismatch");
+          delete mirror.accounts[entry[0]];
+          saveLocalCloudMirror(mirror);
+          return { ok: true };
+        }
+      }
+
+      if (fnName === "recovery-admin") {
+        if (effectiveRole() !== "kody") throw new Error("forbidden");
+        if (action === "list_accounts") {
+          if (supabaseClient) {
+            const { data } = await supabaseClient.from("profiles").select("*").order("created_at", { ascending: false });
+            return { accounts: data || [] };
+          }
+          const mirror = getLocalCloudMirror();
+          return { accounts: Object.values(mirror.accounts || {}) };
+        }
+        if (action === "list_codes") {
+          const mirror = getLocalCloudMirror();
+          return { codes: mirror.recoveryCodes[payload.targetId] || [] };
+        }
+        if (action === "create_code" || action === "rotate_codes") {
+          const mirror = getLocalCloudMirror();
+          const acc = Object.values(mirror.accounts || {}).find(a => a.id === payload.targetId);
+          if (!acc) throw new Error("invalid_target");
+          const existing = mirror.recoveryCodes[acc.id] || [];
+          if (action === "rotate_codes") {
+            existing.forEach(c => { if (!c.used_at && !c.revoked_at) c.revoked_at = new Date().toISOString(); });
+          }
+          const recoveryCode = `${generateRandomCode(4)}-${generateRandomCode(4)}-${generateRandomCode(4)}`;
+          existing.unshift({
+            id: id(),
+            user_id: acc.id,
+            code_hash: await sha256Hex(`${acc.normalized_code}:${recoveryCode}`),
+            created_at: new Date().toISOString(),
+            expires_at: new Date(Date.now() + 365 * 24 * 60 * 60 * 1000).toISOString(),
+            used_at: null,
+            revoked_at: null
+          });
+          mirror.recoveryCodes[acc.id] = existing;
+          saveLocalCloudMirror(mirror);
+          return { recoveryCode };
+        }
+        if (action === "revoke_code") {
+          const mirror = getLocalCloudMirror();
+          const code = (mirror.recoveryCodes[payload.targetId] || []).find(c => c.id === payload.codeId);
+          if (!code) throw new Error("active_code_not_found");
+          code.revoked_at = new Date().toISOString();
+          saveLocalCloudMirror(mirror);
+          return { ok: true };
+        }
+      }
+
+      throw new Error("forbidden");
+    }
+
     const currentUser = () => authProfile ? {
       ...authProfile,
       name:authProfile.display_name,
@@ -585,7 +1330,13 @@
           </aside>
           <main class="main-content" style="min-width:0;padding:27px clamp(16px,3vw,42px) 36px;">
             <header class="cyber-card led-glow" style="display:flex;align-items:center;justify-content:space-between;gap:12px;margin-bottom:18px;padding:13px 15px;border-radius:16px;">
-              <div><div class="muted" style="font-size:11px;">Twoja przestrzeń robocza</div><div style="font-size:14px;font-weight:700;margin-top:4px;">Witaj${user?`, ${escapeHtml(name)}`:""} 👋</div></div>
+              <div>
+                <div class="muted" style="font-size:11px;display:flex;align-items:center;gap:7px;">
+                  <span>Twoja przestrzeń robocza</span>
+                  <span class="pill" style="padding:2px 7px;font-size:9px;color:${isSupabaseConfigured()?"var(--accent)":"var(--muted)"};">${isSupabaseConfigured()?"● Chmura aktywna (wiele urządzeń)":"○ Tryb lokalny"}</span>
+                </div>
+                <div style="font-size:14px;font-weight:700;margin-top:4px;">Witaj${user?`, ${escapeHtml(name)}`:""} 👋</div>
+              </div>
               <div class="header-actions" style="display:flex;align-items:center;gap:9px;">
                 ${user?`<button class="btn btn-secondary btn-small hide-mobile" data-action="account">${icon("user-round",14)} Konto</button>`:`<button class="btn btn-secondary btn-small" data-action="login">${icon("log-in",14)} Zaloguj</button>`}
                 <button class="btn btn-primary btn-small" data-action="register">${icon("user-plus",14)} <span class="hide-mobile">Dołącz do KODER</span></button>
@@ -700,7 +1451,7 @@
     function loginPrompt(text) { return `<div class="card" style="padding:24px;text-align:center;"><div class="icon-box" style="margin:0 auto 12px;">${icon("lock-keyhole",18)}</div><div class="muted" style="font-size:12px;margin-bottom:15px;">${escapeHtml(text)}</div><button class="btn btn-primary btn-small" data-action="login">${icon("log-in",14)} Zaloguj się</button></div>`; }
     function renderNotepad() {
       const user=currentUser();
-      return `<div class="eyebrow">Twoja przestrzeń</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Notatnik</h1><p class="muted" style="font-size:12px;margin:0 0 20px;">Zapisuj własne pomysły i notatki w przeglądarce.</p>${!user?loginPrompt("Zaloguj się, aby korzystać z notatnika."):`
+      return `<div class="eyebrow">Twoja przestrzeń</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Notatnik</h1><p class="muted" style="font-size:12px;margin:0 0 20px;">Zapisuj własne pomysły i notatki z synchronizacją między urządzeniami.</p>${!user?loginPrompt("Zaloguj się, aby korzystać z notatnika."):`
       <div class="card" style="padding:18px;"><label class="label" for="notepad">Prywatna notatka</label><textarea class="textarea" id="notepad" placeholder="Twoje notatki...">${escapeHtml(user.notepad||"")}</textarea><div style="display:flex;justify-content:space-between;align-items:center;margin-top:12px;"><span class="muted" id="notepad-status" style="font-size:10px;">Zapisywanie automatyczne</span><button class="btn btn-primary btn-small" data-action="save-notepad">${icon("save",13)} Zapisz</button></div></div>`}`;
     }
     function renderCommunity() {
@@ -734,7 +1485,22 @@
             <div><label class="label" for="button-color">Przyciski</label><input id="button-color" type="color" value="${escapeHtml(visual.button)}" style="width:100%;height:38px;border:1px solid var(--line);border-radius:9px;background:transparent;padding:3px;"></div>
           </div>
         </div>
-        ${user?`<div class="card cyber-card" style="padding:17px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:12px;">Profil użytkownika</div><label class="label" for="profile-name">Nazwa</label><input id="profile-name" class="input" value="${escapeHtml(user.name)}" maxlength="32"><button class="btn btn-primary btn-small" data-action="save-profile" style="margin-top:10px;">${icon("save",13)} Zapisz profil</button><hr style="border:0;border-top:1px solid var(--line);margin:18px 0;"><div class="muted" style="font-size:11px;line-height:1.6;">Kod odzyskiwania jest przechowywany wyłącznie w postaci hasha i może zostać użyty raz. Administrator konta KODY może wydać nowy kod; każdy nowy kod jest wyświetlany tylko przy tworzeniu.</div></div><div class="card cyber-card" style="padding:17px;"><div style="font-size:13px;font-weight:800;">Konto</div><p class="muted" style="font-size:11px;line-height:1.6;">Profil i ustawienia są synchronizowane z serwerem. Hasła są obsługiwane przez Supabase Auth.</p><button class="btn btn-danger btn-small" data-action="logout">${icon("log-out",13)} Wyloguj się</button></div>`:`<div class="card cyber-card" style="padding:17px;"><div style="font-size:13px;font-weight:800;">Konto KODER</div><p class="muted" style="font-size:11px;">Zaloguj się, aby zapisać ustawienia i używać dodatkowych funkcji.</p><button class="btn btn-primary btn-small" data-action="login">Zaloguj się</button></div>`}
+        ${user?`<div class="card cyber-card" style="padding:17px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:12px;">Profil użytkownika</div><label class="label" for="profile-name">Nazwa</label><input id="profile-name" class="input" value="${escapeHtml(user.name)}" maxlength="32"><button class="btn btn-primary btn-small" data-action="save-profile" style="margin-top:10px;">${icon("save",13)} Zapisz profil</button><hr style="border:0;border-top:1px solid var(--line);margin:18px 0;"><div class="muted" style="font-size:11px;line-height:1.6;">Kod odzyskiwania jest przechowywany wyłącznie w postaci hasha i może zostać użyty raz. Administrator konta KODY może wydać nowy kod; każdy nowy kod jest wyświetlany tylko przy tworzeniu.</div></div><div class="card cyber-card" style="padding:17px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;">Konto</div><p class="muted" style="font-size:11px;line-height:1.6;">Profil, historia i notatnik są synchronizowane między wszystkimi Twoimi urządzeniami.</p><button class="btn btn-danger btn-small" data-action="logout">${icon("log-out",13)} Wyloguj się</button></div>`:`<div class="card cyber-card" style="padding:17px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;">Konto KODER</div><p class="muted" style="font-size:11px;">Zaloguj się, aby korzystać z konta na dowolnym komputerze i telefonie.</p><button class="btn btn-primary btn-small" data-action="login">Zaloguj się</button></div>`}
+        <div class="card cyber-card" style="padding:17px;margin-bottom:13px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+            <div style="font-size:13px;font-weight:800;">Synchronizacja między urządzeniami (Chmura)</div>
+            <span class="pill">${isSupabaseConfigured()?"Połączono":"Wymaga konfiguracji"}</span>
+          </div>
+          <p class="muted" style="font-size:11px;line-height:1.6;margin:0 0 12px;">Podłączenie bazy Supabase pozwala logować się na to samo konto z telefonu, tabletu i komputera z automatyczną synchronizacją historii, notatnika i motywu.</p>
+          <div style="display:grid;gap:9px;">
+            <div><label class="label" for="cloud-url">Adres projektu Supabase (URL)</label><input id="cloud-url" class="input" placeholder="https://xxxxx.supabase.co" value="${escapeHtml(isSupabaseConfigured()?getCloudConfig().url:"")}"></div>
+            <div><label class="label" for="cloud-anon-key">Klucz publiczny (Anon Key)</label><input id="cloud-anon-key" class="input" type="password" placeholder="eyJhbGci..." value="${escapeHtml(isSupabaseConfigured()?getCloudConfig().anonKey:"")}"></div>
+            <div style="display:flex;flex-wrap:wrap;gap:8px;">
+              <button class="btn btn-primary btn-small" data-action="save-cloud-config">${icon("cloud",13)} Połącz chmurę</button>
+              ${isSupabaseConfigured()?`<button class="btn btn-secondary btn-small" data-action="show-cloud-sql">${icon("database",13)} Schemat SQL bazy</button>`:""}
+            </div>
+          </div>
+        </div>
       ${isAdmin()?`<div class="card cyber-card led-glow" style="padding:17px;margin-top:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:10px;">Panel administracyjny</div><button class="btn btn-secondary btn-small" data-tab="admin">${icon("shield-check",13)} Zarządzaj kontami</button></div>`:""}`;
     }
     function renderStaff() {
@@ -748,7 +1514,7 @@
     }
     function renderAdmin() {
       const rows=(adminAccounts||[]).map(account=>`<div class="history-row"><div style="min-width:0;flex:1;"><div style="font-size:12px;font-weight:700;">${escapeHtml(account.display_name)} <span class="pill">${escapeHtml(account.role)}</span></div><div class="muted" style="font-size:9px;margin-top:4px;">${escapeHtml(account.account_code)} · ${account.is_test_account?`test do ${new Date(account.expires_at).toLocaleTimeString("pl-PL")}`:"konto stałe"}</div></div><div style="display:flex;gap:5px;"><button class="btn btn-secondary btn-small" data-admin-reset="${account.id}">Resetuj hasło</button><button class="btn btn-danger btn-small" data-admin-delete="${account.id}">Usuń</button></div></div>`).join("");
-      return `<div class="eyebrow">Kontrola i moderacja</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Panel administracyjny</h1><p class="muted" style="font-size:12px;margin:0 0 18px;">Konto ADMIN2 może zarządzać kontami zwykłymi, zmieniać hasła i usuwać je. Każda operacja wymaga MFA, potwierdzenia kodem konta oraz zapisu audytowego.</p>
+      return `<div class="eyebrow">Kontrola i moderacja</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Panel administracyjny</h1><p class="muted" style="font-size:12px;margin:0 0 18px;">Konto ADMIN2 może zarządzać kontami zwykłymi, zmieniać hasła i usuwać je.</p>
         <div class="card cyber-card" style="padding:16px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:10px;">Komunikat dla wszystkich</div><textarea class="textarea" id="announcement-input" style="min-height:75px;" maxlength="1000" placeholder="Wiadomość widoczna u góry aplikacji...">${escapeHtml(state.announcement||"")}</textarea><button class="btn btn-primary btn-small" data-action="save-announcement" style="margin-top:9px;">${icon("megaphone",13)} Zapisz komunikat</button></div>
         <div class="card cyber-card" style="padding:16px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:5px;">Konta testowe</div><p class="muted" style="font-size:10px;line-height:1.5;">Konto testowe traci dostęp po 20 minutach. Hasło losowe wyświetla się tylko raz.</p><div style="display:flex;flex-wrap:wrap;gap:7px;">${[["user","Użytkownik"],["vip","VIP"],["moderator","Moderator"]].map(([role,label])=>`<button class="btn btn-secondary btn-small" data-create-test="${role}">+ ${label}</button>`).join("")}</div></div>
         <div class="card cyber-card" style="padding:16px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><div style="font-size:13px;font-weight:800;">Konta</div><button class="btn btn-secondary btn-small" data-action="refresh-admin">${icon("refresh-cw",12)} Odśwież</button></div><div class="scroll-list">${rows||`<div class="muted" style="font-size:11px;padding:14px;">${adminAccounts===null?"Ładowanie kont…":"Brak kont do wyświetlenia."}</div>`}</div></div>`;
@@ -816,6 +1582,87 @@
       if(action==="send-support") {if(!user)return openAuth("login");const text=document.getElementById("support-input").value.trim();if(!text)return notify("Wpisz treść zgłoszenia.","error");await callKoderFunction("app-data",{action:"create_support_thread",text});await loadAuthenticatedData();render();notify("Wiadomość wysłana do zespołu.");return;}
       if(action==="send-staff") {if(!isStaff())return notify("Ta funkcja jest dostępna tylko dla zespołu.","error");const input=document.getElementById("staff-input");const text=input.value.trim();if(!text)return;await callKoderFunction("app-data",{action:"send_staff_message",text});await loadAuthenticatedData();render();return;}
       if(action==="save-profile") {if(!user)return;const name=document.getElementById("profile-name").value.trim();if(name.length<2||[...name].length>32)return notify("Nazwa musi mieć od 2 do 32 znaków.","error");authProfile=await updateOwnProfile({display_name:name});render();notify("Profil został zaktualizowany.");return;}
+      if(action==="save-cloud-config") {
+        const url=document.getElementById("cloud-url").value.trim();
+        const anonKey=document.getElementById("cloud-anon-key").value.trim();
+        if(!/^https:\/\/.+\.supabase\.co$/i.test(url)||anonKey.length<20)return notify("Podaj poprawny adres URL projektu Supabase oraz klucz Anon Key.","error");
+        localStorage.setItem(CLOUD_CONFIG_KEY,JSON.stringify({url,anonKey}));
+        await initializeSupabaseApp(handleProfileChange);
+        if(!authProfile)await loadPublicData();
+        render();
+        notify("Połączono z chmurą! Konta działają teraz na wszystkich urządzeniach.");
+        return;
+      }
+      if(action==="show-cloud-sql") {
+        const sql=`create table if not exists public.profiles (
+  id uuid primary key references auth.users(id) on delete cascade,
+  account_code text not null,
+  normalized_code text unique not null,
+  display_name text not null,
+  role text not null default 'user',
+  visual_preset text default 'ciemna',
+  theme_color text default '#38BDF8',
+  background_color text default '#0b1120',
+  button_color text default '#10B981',
+  is_test_account boolean default false,
+  expires_at timestamptz,
+  created_at timestamptz default now()
+);
+create table if not exists public.user_workspace (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  history jsonb not null default '[]'::jsonb,
+  notepad text not null default '',
+  updated_at timestamptz default now()
+);
+create table if not exists public.comments (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references public.profiles(id) on delete set null,
+  author_name text not null,
+  body text not null,
+  created_at timestamptz default now()
+);
+create table if not exists public.project_likes (
+  user_id uuid primary key references public.profiles(id) on delete cascade,
+  created_at timestamptz default now()
+);
+create table if not exists public.app_settings (
+  key text primary key,
+  value text not null default ''
+);
+create table if not exists public.staff_messages (
+  id uuid primary key default gen_random_uuid(),
+  author_id uuid references public.profiles(id) on delete set null,
+  author_name text not null,
+  author_role text not null,
+  body text not null,
+  created_at timestamptz default now()
+);
+create table if not exists public.support_threads (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references public.profiles(id) on delete cascade,
+  created_at timestamptz default now()
+);
+create table if not exists public.support_messages (
+  id uuid primary key default gen_random_uuid(),
+  thread_id uuid references public.support_threads(id) on delete cascade,
+  author_id uuid references public.profiles(id) on delete set null,
+  author_name text not null,
+  author_role text not null,
+  body text not null,
+  created_at timestamptz default now()
+);
+create table if not exists public.recovery_codes (
+  id uuid primary key default gen_random_uuid(),
+  user_id uuid references public.profiles(id) on delete cascade,
+  code_hash text not null,
+  created_at timestamptz default now(),
+  expires_at timestamptz not null,
+  used_at timestamptz,
+  revoked_at timestamptz
+);`;
+        openModal(`<div style="display:flex;justify-content:space-between;align-items:center;"><div><div class="eyebrow">Konfiguracja Supabase</div><h2 style="font-size:20px;margin:5px 0 0;">Schemat tabel w chmurze</h2></div><button class="btn btn-secondary btn-small" data-close-modal>${icon("x",14)}</button></div><p class="muted" style="font-size:11px;line-height:1.6;">Wklej poniższy kod w SQL Editor swojego projektu Supabase, aby włączyć pełną synchronizację kont między wszystkimi urządzeniami.</p><textarea class="textarea" style="min-height:240px;font:11px/1.5 ui-monospace,monospace;" readonly>${escapeHtml(sql)}</textarea>`,true);
+        return;
+      }
       if(action==="save-announcement") {if(!isAdmin())return;const content=document.getElementById("announcement-input").value.trim();const result=await callPrivilegedKoderFunction("account-admin",{action:"set_announcement",content});state.announcement=result.content;render();notify("Komunikat został zaktualizowany.");return;}
       if(action==="refresh-admin") {await refreshAdminAccounts();return;}
       if(action==="support-inbox") {if(!isStaff())return;activeTab="wsparcie";await loadAuthenticatedData();render();return;}
@@ -886,11 +1733,8 @@
     }
     function closeModal() {document.getElementById("overlay-root").innerHTML="";}
     function openAuth(mode) {
-      if(!isSupabaseConfigured()||!window.isSecureContext) {
-        const message=!isSupabaseConfigured()
-          ?"Uwierzytelnianie serwerowe wymaga skonfigurowania projektu Supabase. KODER działa teraz tylko w trybie gościa; lokalne hasła i role nie są używane."
-          :"Logowanie wymaga bezpiecznego kontekstu HTTPS. KODER działa teraz tylko w trybie gościa.";
-        openModal(`<div class="eyebrow">Wymagana konfiguracja</div><h2 style="font-size:20px;margin:6px 0 10px;">Logowanie jest tymczasowo wyłączone</h2><p class="muted" style="font-size:11px;line-height:1.7;">${escapeHtml(message)}</p><button class="btn btn-secondary btn-small" data-close-modal>Zamknij</button>`);
+      if(!window.isSecureContext && location.hostname !== "localhost" && location.hostname !== "127.0.0.1") {
+        openModal(`<div class="eyebrow">Wymagane bezpieczne połączenie</div><h2 style="font-size:20px;margin:6px 0 10px;">Logowanie wymaga HTTPS</h2><p class="muted" style="font-size:11px;line-height:1.7;">Otwórz stronę przez HTTPS, aby bezpiecznie logować się na swoje konto.</p><button class="btn btn-secondary btn-small" data-close-modal>Zamknij</button>`);
         return;
       }
       if(mode==="reset") {
@@ -900,7 +1744,7 @@
       }
       const register=mode==="register";
       openModal(`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:17px;"><div style="display:flex;align-items:center;gap:10px;"><div class="brand-mark" style="width:36px;height:36px;border-radius:12px;">K.</div><div><div class="eyebrow">${register?"Dołącz do społeczności":"Witaj ponownie"}</div><h2 style="font-size:20px;margin:3px 0 0;">${register?"Utwórz konto":"Zaloguj się"}</h2></div></div><button class="btn btn-secondary btn-small" data-close-modal>${icon("x",14)}</button></div>
-        <p class="muted" style="font-size:11px;line-height:1.6;margin:0 0 16px;">${register?"Utwórz konto chronione przez Supabase Auth. Kody admin2 i kody są zarezerwowane i mogą być provisionowane wyłącznie po stronie dostawcy.":"Zaloguj się przy użyciu kodu konta i hasła."}</p>
+        <p class="muted" style="font-size:11px;line-height:1.6;margin:0 0 16px;">${register?"Utwórz konto z synchronizacją między urządzeniami. Kody admin2 i kody są zarezerwowane.":"Zaloguj się przy użyciu kodu konta i hasła na dowolnym urządzeniu."}</p>
         <form id="auth-form" style="display:grid;gap:12px;">
           ${register?`<div><label class="label" for="auth-name">Nazwa użytkownika</label><input id="auth-name" class="input" maxlength="32" required minlength="2" placeholder="np. Chemiczka"></div>`:""}
           <div><label class="label" for="auth-account-code">Kod konta</label><input id="auth-account-code" class="input" type="text" required maxlength="64" autocomplete="username" placeholder="${register?"Wybierz dowolny, unikalny kod":"Twój kod konta"}">${register?`<div class="muted" style="font-size:9px;line-height:1.55;margin-top:5px;">Unikalny kod jest sprawdzany przez serwer; polskie znaki są dozwolone. Kody ${RESERVED_ACCOUNT_CODES.map(escapeHtml).join(" i ")} są zarezerwowane.</div>`:""}</div>
@@ -908,8 +1752,7 @@
           ${register?"":`<button type="button" class="btn btn-secondary btn-small" data-action="forgot-password" style="justify-self:start;">Nie pamiętasz hasła?</button>`}
           <button class="btn btn-primary" type="submit" style="width:100%;margin-top:3px;">${register?"Utwórz konto":"Zaloguj się"} ${icon(register?"user-plus":"arrow-right",15)}</button>
         </form>
-        <div style="text-align:center;margin-top:16px;" class="muted"><span style="font-size:10px;">${register?"Masz już konto?":"Nie masz jeszcze konta?"}</span> <button class="tab-button" id="auth-switch">${register?"Zaloguj się":"Zarejestruj się"}</button></div>
-        <div style="border-top:1px solid var(--line);margin-top:14px;padding-top:12px;color:var(--muted);font-size:9px;line-height:1.55;">Hasło jest przekazywane bezpośrednio do Supabase Auth przez HTTPS; nie jest zapisywane w localStorage.</div>`);
+        <div style="text-align:center;margin-top:16px;" class="muted"><span style="font-size:10px;">${register?"Masz już konto?":"Nie masz jeszcze konta?"}</span> <button class="tab-button" id="auth-switch">${register?"Zaloguj się":"Zarejestruj się"}</button></div>`);
       document.getElementById("auth-switch").addEventListener("click",()=>openAuth(register?"login":"register"));
       document.getElementById("auth-form").addEventListener("submit",event=>{event.preventDefault();void (register?registerUser():loginUser()).catch(reportApiError);});
     }
@@ -952,7 +1795,6 @@
       };
     }
     async function loadPublicData() {
-      if(!isSupabaseConfigured())return;
       const data=await loadPublicKoderData();
       state.comments=data.comments.map(mapComment);
       likeCount=data.likeCount;
@@ -987,10 +1829,8 @@
         catch(error) { reportApiError(error); }
       } else {
         communityLiked=false;
-        if(isSupabaseConfigured()) {
-          try { await loadPublicData(); }
-          catch(error) { reportApiError(error); }
-        }
+        try { await loadPublicData(); }
+        catch(error) { reportApiError(error); }
       }
       render();
     }
@@ -1166,7 +2006,6 @@
       sessionStorage.removeItem(SESSION_KEY);
       render();
       window.addEventListener("koder-auth-error",event=>reportApiError(event.detail));
-      if(!isSupabaseConfigured())return;
       try {
         await initializeSupabaseApp(handleProfileChange);
         if(!authProfile)await loadPublicData();
