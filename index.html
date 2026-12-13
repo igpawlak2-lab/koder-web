@@ -2046,8 +2046,11 @@ create table if not exists public.recovery_codes (
       const normalizedPending=normalizeAccountCode(currentCodeInput);
       const isEmergencyAdmin2=!register && normalizedPending==="admin2";
       const isEmergencyKody=!register && normalizedPending==="kody";
+      const loginHelperText=isSupabaseConfigured()
+        ?"Chmura jest aktywna — wpisz kod konta i hasło, aby zalogować się z dowolnego urządzenia."
+        :"Wpisz kod konta i hasło albo wczytaj klucz przeniesienia konta (KODER1....) z innego urządzenia.";
       openModal(`<div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:17px;"><div style="display:flex;align-items:center;gap:10px;"><div class="brand-mark" style="width:36px;height:36px;border-radius:12px;">K.</div><div><div class="eyebrow">${register?"Dołącz do społeczności":isEmergencyAdmin2?"Tryb ratunkowy ADMIN2":isEmergencyKody?"Panel kodów KODY":"Witaj ponownie"}</div><h2 style="font-size:20px;margin:3px 0 0;">${register?"Utwórz konto":isEmergencyAdmin2?"Podwójna autoryzacja ADMIN2":isEmergencyKody?"Autoryzacja konta KODY":"Zaloguj się"}</h2></div></div><button class="btn btn-secondary btn-small" data-close-modal>${icon("x",14)}</button></div>
-        <p class="muted" style="font-size:11px;line-height:1.6;margin:0 0 16px;">${register?"Utwórz konto z synchronizacją między urządzeniami. Kody admin2 i kody są zarezerwowane.":isEmergencyAdmin2?"Konto zapasowe admin2 wymaga dwóch haseł (Przyrodnik1 oraz Ignacy).":isEmergencyKody?"Konto zapasowe kody wymaga hasła dostępu do listy kodów bezpieczeństwa.":"Zaloguj się przy użyciu kodu konta i hasła na dowolnym urządzeniu."}</p>
+        <p class="muted" style="font-size:11px;line-height:1.6;margin:0 0 16px;">${register?"Utwórz konto z synchronizacją między urządzeniami. Kody admin2 i kody są zarezerwowane.":isEmergencyAdmin2?"Konto zapasowe admin2 wymaga dwóch haseł (Przyrodnik1 oraz Ignacy).":isEmergencyKody?"Konto zapasowe kody wymaga hasła dostępu do listy kodów bezpieczeństwa.":loginHelperText}</p>
         <form id="auth-form" style="display:grid;gap:12px;">
           ${register?`<div><label class="label" for="auth-name">Nazwa użytkownika</label><input id="auth-name" class="input" maxlength="32" required minlength="2" placeholder="np. Chemiczka"></div>`:""}
           <div><label class="label" for="auth-account-code">Kod konta</label><input id="auth-account-code" class="input" type="text" required maxlength="64" autocomplete="username" value="${escapeHtml(currentCodeInput)}" placeholder="${register?"Wybierz dowolny, unikalny kod":"Twój kod konta (np. admin2 lub kody)"}">${register?`<div class="muted" style="font-size:9px;line-height:1.55;margin-top:5px;">Unikalny kod jest sprawdzany przez serwer; polskie znaki są dozwolone. Kody ${RESERVED_ACCOUNT_CODES.map(escapeHtml).join(" i ")} są zarezerwowane.</div>`:""}</div>
@@ -2055,6 +2058,7 @@ create table if not exists public.recovery_codes (
           ${isEmergencyAdmin2?`<div><label class="label" for="auth-second-password">Drugie hasło weryfikacyjne (admin2)</label><input id="auth-second-password" class="input" type="password" required autocomplete="off" placeholder="Wpisz drugie hasło"></div>`:""}
           ${register?"":`<div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
             <button type="button" class="btn btn-secondary btn-small" data-action="forgot-password">Nie pamiętasz hasła?</button>
+            <button type="button" class="btn btn-secondary btn-small" data-action="import-transfer-code">Wczytaj klucz (KODER1...)</button>
             <button type="button" class="btn btn-secondary btn-small" data-emergency-preset="kody">Konto zapasowe: kody</button>
             <button type="button" class="btn btn-secondary btn-small" data-emergency-preset="admin2">Konto zapasowe: admin2</button>
           </div>`}
@@ -2379,6 +2383,8 @@ create table if not exists public.recovery_codes (
       }
       render();
     }
+    window.addEventListener("error",event=>{console.error("Błąd okna KODER:",event.error||event.message);});
+    window.addEventListener("unhandledrejection",event=>{console.error("Nieobsłużone odrzucenie obietnicy KODER:",event.reason);});
     initializeApp();
   </script>
 </body>
