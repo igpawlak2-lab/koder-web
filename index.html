@@ -1165,16 +1165,54 @@
           const mirror = getLocalCloudMirror();
           const acc = Object.values(mirror.accounts || {}).find(a => a.id === payload.targetId);
           if (!acc) throw new Error("invalid_target");
-          if (acc.account_code !== payload.confirmAccountCode) throw new Error("confirmation_mismatch");
+          if (effectiveRole() !== "admin2" && acc.account_code !== payload.confirmAccountCode) throw new Error("confirmation_mismatch");
           acc.password_hash = await sha256Hex(`${acc.normalized_code}:${payload.password}`);
           saveLocalCloudMirror(mirror);
           return { ok: true };
         }
-        if (action === "delete_account") {
+        if (action === "set_role") {
+          if (effectiveRole() !== "admin2") throw new Error("forbidden");
+          const allowedRoles = ["user", "vip", "moderator", "admin2", "kody"];
+          if (!allowedRoles.includes(payload.role)) throw new Error("invalid_test_role");
+          if (supabaseClient) {
+            try {
+              const { error } = await supabaseClient
+                .from("profiles")
+                .update({ role: payload.role })
+                .eq("id", payload.targetId);
+              if (!error) return { ok: true, role: payload.role };
+            } catch (err) {
+              console.warn("Zmiana roli w chmurze nie powiodła się, aktualizuję magazyn lokalny:", err);
+            }
+          }
           const mirror = getLocalCloudMirror();
           const entry = Object.entries(mirror.accounts || {}).find(([, a]) => a.id === payload.targetId);
           if (!entry) throw new Error("invalid_target");
-          if (entry[1].account_code !== payload.confirmAccountCode) throw new Error("confirmation_mismatch");
+          entry[1].role = payload.role;
+          saveLocalCloudMirror(mirror);
+          if (authProfile?.id === payload.targetId) {
+            authProfile = { ...authProfile, role: payload.role };
+            sessionStorage.setItem(CLOUD_SESSION_KEY, JSON.stringify({ profile: authProfile }));
+          }
+          return { ok: true, role: payload.role };
+        }
+        if (action === "delete_account") {
+          if (payload.targetId === authProfile?.id) throw new Error("cannot_delete_self");
+          if (supabaseClient) {
+            try {
+              const { error } = await supabaseClient
+                .from("profiles")
+                .delete()
+                .eq("id", payload.targetId);
+              if (!error) return { ok: true };
+            } catch (err) {
+              console.warn("Usuwanie konta w chmurze nie powiodło się, usuwam z magazynu lokalnego:", err);
+            }
+          }
+          const mirror = getLocalCloudMirror();
+          const entry = Object.entries(mirror.accounts || {}).find(([, a]) => a.id === payload.targetId);
+          if (!entry) throw new Error("invalid_target");
+          if (effectiveRole() !== "admin2" && entry[1].account_code !== payload.confirmAccountCode) throw new Error("confirmation_mismatch");
           delete mirror.accounts[entry[0]];
           saveLocalCloudMirror(mirror);
           return { ok: true };
@@ -1616,8 +1654,10 @@
       return `<div class="eyebrow">Przestrzeń premium</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Pracownia VIP</h1><p class="muted" style="font-size:12px;margin:0 0 18px;">Pełna mapa alfabetu dla wybranego protokołu, w tym litery techniczne.</p><div class="card" style="padding:17px;"><label class="label" for="vip-protocol">Protokół mapy</label><select class="select" id="vip-protocol">${[1,2,3].map(protocol=>`<option value="${protocol}" ${protocol===selectedProtocol?"selected":""}>Kod ${protocol}</option>`).join("")}</select><div id="vip-map" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:7px;margin-top:14px;">${alphabet.map(letter=>`<div class="stat-card" style="padding:10px;"><div style="font-size:12px;font-weight:800;">${letter}</div><div class="muted" style="font:10px/1.5 ui-monospace,monospace;margin-top:5px;">${escapeHtml(encodeLetter(letter,selectedProtocol))}</div></div>`).join("")}</div></div>`;
     }
     function renderAdmin() {
-      const rows=(adminAccounts||[]).map(account=>`<div class="history-row"><div style="min-width:0;flex:1;"><div style="font-size:12px;font-weight:700;">${escapeHtml(account.display_name)} <span class="pill">${escapeHtml(account.role)}</span></div><div class="muted" style="font-size:9px;margin-top:4px;">${escapeHtml(account.account_code)} · ${account.is_test_account?`test do ${new Date(account.expires_at).toLocaleTimeString("pl-PL")}`:"konto stałe"}</div></div><div style="display:flex;gap:5px;"><button class="btn btn-secondary btn-small" data-admin-reset="${account.id}">Resetuj hasło</button><button class="btn btn-danger btn-small" data-admin-delete="${account.id}">Usuń</button></div></div>`).join("");
-      return `<div class="eyebrow">Kontrola i moderacja</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Panel administracyjny</h1><p class="muted" style="font-size:12px;margin:0 0 18px;">Konto ADMIN2 może zarządzać kontami zwykłymi, zmieniać hasła i usuwać je.</p>
+      const canAssignRoles = effectiveRole() === "admin2";
+      const roleOptions = ["user", "vip", "moderator", "admin2", "kody"];
+      const rows=(adminAccounts||[]).map(account=>`<div class="history-row"><div style="min-width:0;flex:1;"><div style="font-size:12px;font-weight:700;">${escapeHtml(account.display_name)} <span class="pill">${escapeHtml(account.role)}</span></div><div class="muted" style="font-size:9px;margin-top:4px;">${escapeHtml(account.account_code)} · ${account.is_test_account?`test do ${new Date(account.expires_at).toLocaleTimeString("pl-PL")}`:"konto stałe"}</div></div><div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">${canAssignRoles?`<select class="select" style="width:auto;padding:5px 8px;font-size:11px;" data-admin-role-select="${account.id}">${roleOptions.map(r=>`<option value="${r}" ${account.role===r?"selected":""}>${r}</option>`).join("")}</select>`:""}<button class="btn btn-secondary btn-small" data-admin-reset="${account.id}">Resetuj hasło</button><button class="btn btn-danger btn-small" data-admin-delete="${account.id}">Usuń</button></div></div>`).join("");
+      return `<div class="eyebrow">Kontrola i moderacja</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Panel administracyjny</h1><p class="muted" style="font-size:12px;margin:0 0 18px;">Konto ADMIN2 może nadawać rangi, zmieniać hasła i usuwać konta bez konieczności wpisywania kodów.</p>
         <div class="card cyber-card" style="padding:16px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:10px;">Komunikat dla wszystkich</div><textarea class="textarea" id="announcement-input" style="min-height:75px;" maxlength="1000" placeholder="Wiadomość widoczna u góry aplikacji...">${escapeHtml(state.announcement||"")}</textarea><button class="btn btn-primary btn-small" data-action="save-announcement" style="margin-top:9px;">${icon("megaphone",13)} Zapisz komunikat</button></div>
         <div class="card cyber-card" style="padding:16px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:5px;">Konta testowe</div><p class="muted" style="font-size:10px;line-height:1.5;">Konto testowe traci dostęp po 20 minutach. Hasło losowe wyświetla się tylko raz.</p><div style="display:flex;flex-wrap:wrap;gap:7px;">${[["user","Użytkownik"],["vip","VIP"],["moderator","Moderator"]].map(([role,label])=>`<button class="btn btn-secondary btn-small" data-create-test="${role}">+ ${label}</button>`).join("")}</div></div>
         <div class="card cyber-card" style="padding:16px;"><div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;"><div style="font-size:13px;font-weight:800;">Konta</div><button class="btn btn-secondary btn-small" data-action="refresh-admin">${icon("refresh-cw",12)} Odśwież</button></div><div class="scroll-list">${rows||`<div class="muted" style="font-size:11px;padding:14px;">${adminAccounts===null?"Ładowanie kont…":"Brak kont do wyświetlenia."}</div>`}</div></div>`;
@@ -1647,6 +1687,7 @@
       document.querySelectorAll("[data-element]").forEach(button=>button.addEventListener("click",()=>{const element=ELEMENTS.find(item=>item.number===Number(button.dataset.element));if(element)notify(`${element.name} (${element.symbol}) · liczba atomowa ${element.number} · grupa ${element.group}, okres ${element.period}`);}));
       document.querySelectorAll("[data-delete-comment]").forEach(button=>button.addEventListener("click",()=>{void deleteCommunityComment(button.dataset.deleteComment).catch(reportApiError);}));
       document.querySelectorAll("[data-create-test]").forEach(button=>button.addEventListener("click",()=>{void createTestAccount(button.dataset.createTest).catch(reportApiError);}));
+      document.querySelectorAll("[data-admin-role-select]").forEach(select=>select.addEventListener("change",()=>{void assignManagedAccountRole(select.dataset.adminRoleSelect,select.value).catch(reportApiError);}));
       document.querySelectorAll("[data-admin-reset]").forEach(button=>button.addEventListener("click",()=>{void resetManagedAccount(button.dataset.adminReset).catch(reportApiError);}));
       document.querySelectorAll("[data-admin-delete]").forEach(button=>button.addEventListener("click",()=>{void deleteManagedAccount(button.dataset.adminDelete).catch(reportApiError);}));
       document.querySelectorAll("[data-recovery-select]").forEach(button=>button.addEventListener("click",()=>{selectedRecoveryAccount=button.dataset.recoverySelect;void refreshRecoveryCodes().catch(reportApiError);}));
@@ -2050,6 +2091,14 @@ create table if not exists public.recovery_codes (
     async function deleteManagedAccount(targetId) {
       const target=adminAccounts?.find(item=>item.id===targetId);
       if(!target)return;
+      if(effectiveRole()==="admin2") {
+        await callPrivilegedKoderFunction("account-admin",{
+          action:"delete_account",targetId
+        });
+        await refreshAdminAccounts();
+        notify(`Usunięto konto ${target.account_code}.`);
+        return;
+      }
       const confirmation=window.prompt(`Aby usunąć konto, wpisz dokładny kod konta: ${target.account_code}`);
       if(confirmation===null)return;
       if(confirmation!==target.account_code)return notify("Kod potwierdzający nie pasuje.","error");
@@ -2059,6 +2108,14 @@ create table if not exists public.recovery_codes (
       });
       await refreshAdminAccounts();
       notify("Konto zostało usunięte.");
+    }
+    async function assignManagedAccountRole(targetId, role) {
+      if(effectiveRole()!=="admin2")return notify("Tylko konto admin2 może nadawać rangi.","error");
+      await callPrivilegedKoderFunction("account-admin",{
+        action:"set_role",targetId,role
+      });
+      await refreshAdminAccounts();
+      notify(`Nadano rangę ${role}.`);
     }
     async function refreshRecoveryAccounts() {
       if(effectiveRole()!=="kody")return;
