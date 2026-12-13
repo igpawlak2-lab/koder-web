@@ -34,6 +34,7 @@ No KODER authentication flow has been deployed or verified.
    supabase login
    supabase link --project-ref <TEST_PROJECT_REF>
    deno test supabase/functions/_shared/account-code.test.ts
+   python3 -m unittest discover -s tests
    deno check supabase/functions/_shared/http.ts \
      supabase/functions/account-admin/index.ts \
      supabase/functions/account-login/index.ts \
@@ -85,15 +86,27 @@ No KODER authentication flow has been deployed or verified.
    Functions; never expose or commit the service-role key. The rate-limit
    pepper is secret and should be generated separately for each project.
 
-5. Provision `admin2` and `kody` only through a trusted provider-side Admin API
-   script. No bootstrap script is included in this repository. For each Auth
-   user, use a unique internal email matching `koder-…@accounts.invalid`,
-   securely supplied credentials, user metadata `account_code`,
-   `display_name`, and `provisioning_role`, plus trusted app metadata
-   `koder_provisioned: true`. The database trigger grants the reserved role
-   only when both the trusted marker and matching account code are present.
-   Never bootstrap these accounts through public signup, SQL edits, or
-   browser-side role flags.
+5. After migrations and functions are deployed, run the local bootstrap
+   utility twice, once for each reserved account:
+
+   ```sh
+   python3 scripts/provision_reserved_account.py
+   ```
+
+   It prompts for the target project URL and requires typing its project ref.
+   It prompts for the service-role key without echoing it, rejects publishable
+   keys, and stops unless public signup is disabled and the `profiles` table
+   exists. It accepts only `admin2` or `kody`, verifies the account is not
+   already provisioned, asks for a password without displaying or saving it,
+   and requires typing the account code before creation. `owner` is an
+   explicit higher-privilege choice with a separate confirmation. The utility
+   creates each Auth user with a unique internal email, user metadata
+   (`account_code`, `display_name`, `provisioning_role`), and trusted app
+   metadata (`koder_provisioned: true`), then verifies the resulting profile.
+   Never pass the service-role key or account password as command-line
+   arguments, place them in source files, or send them in chat. The script does
+   not print them or call the configured live project unless that URL and key
+   are entered locally.
 
 6. Exercise signup, login, reserved-code rejection, profile migration,
    recovery, privileged account actions, and MFA with non-production test
