@@ -233,7 +233,7 @@
     const PRESET_BACKGROUNDS = { jasna:"light", ciemna:"midnight", jesienna:"forest", fioletowa:"violet" };
     const ATOMIC_ORDER = "H He Li Be B C N O F Ne Na Mg Al Si P S Cl Ar K Ca Sc Ti V Cr Mn Fe Co Ni Cu Zn Ga Ge As Se Br Kr Rb Sr Y Zr Nb Mo Tc Ru Rh Pd Ag Cd In Sn Sb Te I Xe Cs Ba La Ce Pr Nd Pm Sm Eu Gd Tb Dy Ho Er Tm Yb Lu Hf Ta W Re Os Ir Pt Au Hg Tl Pb Bi Po At Rn Fr Ra Ac Th Pa U Np Pu Am Cm Bk Cf Es Fm Md No Lr Rf Db Sg Bh Hs Mt Ds Rg Cn Nh Fl Mc Lv Ts Og".split(" ");
     const ATOMIC_NUMBER = new Map(ATOMIC_ORDER.map((symbol,index)=>[symbol,index+1]));
-    const ELEMENTS = [
+    const DATA_MAP = [
       ["H","Wodór",1,1],["He","Hel",18,1],
       ["Li","Lit",1,2],["Be","Beryl",2,2],["B","Bor",13,2],["C","Węgiel",14,2],["N","Azot",15,2],["O","Tlen",16,2],["F","Fluor",17,2],["Ne","Neon",18,2],
       ["Na","Sód",1,3],["Mg","Magnez",2,3],["Al","Glin",13,3],["Si","Krzem",14,3],["P","Fosfor",15,3],["S","Siarka",16,3],["Cl","Chlor",17,3],["Ar","Argon",18,3],
@@ -243,10 +243,12 @@
       ["Fr","Frans",1,7],["Ra","Rad",2,7],["Ac","Aktyn",3,9],["Rf","Rutherford",4,7],["Db","Dubn",5,7],["Sg","Seaborg",6,7],["Bh","Bohr",7,7],["Hs","Hass",8,7],["Mt","Meitner",9,7],["Ds","Darmsztadt",10,7],["Rg","Roentgen",11,7],["Cn","Kopernik",12,7],["Nh","Nihon",13,7],["Fl","Flerow",14,7],["Mc","Moskow",15,7],["Lv","Liwermor",16,7],["Ts","Tenes",17,7],["Og","Oganeson",18,7],
       ["Ce","Cer",4,8],["Pr","Prazeodym",5,8],["Nd","Neodym",6,8],["Pm","Promet",7,8],["Sm","Samar",8,8],["Eu","Europ",9,8],["Gd","Gadolin",10,8],["Tb","Terb",11,8],["Dy","Dysproz",12,8],["Ho","Holm",13,8],["Er","Erb",14,8],["Tm","Tul",15,8],["Yb","Iterb",16,8],["Lu","Lutet",17,8],
       ["Th","Tor",4,9],["Pa","Protaktyn",5,9],["U","Uran",6,9],["Np","Neptun",7,9],["Pu","Pluton",8,9],["Am","Ameryk",9,9],["Cm","Kiur",10,9],["Bk","Berkel",11,9],["Cf","Kaliforn",12,9],["Es","Einstein",13,9],["Fm","Ferm",14,9],["Md","Mendelew",15,9],["No","Nobel",16,9],["Lr","Lorens",17,9]
-    ].map(item => ({ symbol:item[0], name:item[1], group:item[2], period:item[3], number:ATOMIC_NUMBER.get(item[0]) }));
+    ].map(item => ({ symbol:item[0], name:item[1], group:item[2], period:item[3], atomicNumber:ATOMIC_NUMBER.get(item[0]) }));
 
     const SUPER = { "0":"⁰","1":"¹","2":"²","3":"³","4":"⁴","5":"⁵","6":"⁶","7":"⁷","8":"⁸","9":"⁹" };
     const SUB = { "0":"₀","1":"₁","2":"₂","3":"₃","4":"₄","5":"₅","6":"₆","7":"₇","8":"₈","9":"₉" };
+    const SUPER_TO_NUMBER = Object.fromEntries(Object.entries(SUPER).map(([number,char])=>[char,number]));
+    const SUB_TO_NUMBER = Object.fromEntries(Object.entries(SUB).map(([number,char])=>[char,number]));
     const state = loadState();
     let activeTab = "koder";
     let selectedProtocol = 1;
@@ -299,70 +301,98 @@
     const isStaff = () => ["admin","admin2","moderator"].includes(effectiveRole());
     const id = () => (crypto.randomUUID ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`);
     const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, char => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[char]));
-    const normalizeText = value => value.normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().replace(/J/g,"I").replace(/[^A-Z\s]/g,"").replace(/\s/g," ");
-    const letterMap = (() => {
-      const map = {};
-      ELEMENTS.forEach(element => {
-        [...element.symbol.toUpperCase()].forEach((letter, index) => {
-          if (!map[letter]) map[letter] = { element, position:index+1 };
-        });
-      });
-      return map;
-    })();
+    const cleanTxt = value => String(value ?? "")
+      .toUpperCase()
+      .replace(/[ĄĆĘŁŃÓŚŹŻ]/g, letter => ({ "Ą":"A","Ć":"C","Ę":"E","Ł":"L","Ń":"N","Ó":"O","Ś":"S","Ź":"Z","Ż":"Z" }[letter]))
+      .replace(/J/g,"I")
+      .replace(/[^A-Z\s]/g,"")
+      .replace(/\s+/g," ")
+      .trim();
+    function getLetterCandidates(letter) {
+      const candidates = [];
+      for (const element of DATA_MAP) {
+        if (element.symbol.length === 1 && element.symbol === letter) candidates.push({ element, position:0 });
+        if (element.symbol.length === 2 && element.symbol[0] === letter) candidates.push({ element, position:1 });
+        if (element.symbol.length === 2 && element.symbol[1] === letter) candidates.push({ element, position:2 });
+      }
+      return candidates;
+    }
+    const qCode = { 1:"0", 2:"0.0", 3:"0.0.0" };
     function encodeLetter(letter, protocol) {
-      if(letter==="Q") return protocol===1?"0.1":protocol===2?`0.0${SUPER[0]}`:`0.0${SUB[0]}`;
-      const entry = letterMap[letter];
-      if (!entry) return "?";
-      const {element, position} = entry;
-      if (protocol === 1) return `${element.number}.${position}`;
-      if (protocol === 2) return `${element.group}.${element.period}${position > 1 ? SUPER[position] : ""}`;
-      return `${element.period}.${element.group}${SUB[position]}`;
+      if (letter === "Q" && qCode[protocol]) return qCode[protocol];
+      const candidates = getLetterCandidates(letter);
+      if (!candidates.length) return "?";
+      const { element, position } = candidates[Math.floor(Math.random() * candidates.length)];
+      if (protocol === 1) return position === 0 ? `${element.atomicNumber}` : `${element.atomicNumber}${SUB[position]}`;
+      if (protocol === 2) return `${element.group}${position === 0 ? "" : SUB[position]}.${element.period}${SUPER[element.period]}`;
+      if (protocol === 3) return `${element.period}.${String(element.group).split("").map(digit=>SUB[digit]).join("")}${position === 0 ? "" : SUPER[position]}`;
+      return "?";
     }
     function encodeText(text, protocol) {
-      return normalizeText(text).split("").map(char => char === " " ? " / " : encodeLetter(char, protocol)).join(" ").replace(/ ?\/ ?/g,"  /  ").trim();
+      return cleanTxt(text).split("").map(char => char === " " ? " / " : encodeLetter(char, protocol)).join(" ").replace(/ ?\/ ?/g,"  /  ").trim();
+    }
+    function decV1(token) {
+      if (token === "0" || token === "0.1") return "Q";
+      let match = token.match(/^(\d+)([₁₂])?$/);
+      let atomicNumber;
+      let position;
+      if (match) {
+        atomicNumber = Number(match[1]);
+        position = match[2] ? Number(SUB_TO_NUMBER[match[2]]) : 1;
+      } else {
+        match = token.match(/^(\d+)[.:/-]([12])$/);
+        if (!match) return "?";
+        atomicNumber = Number(match[1]);
+        position = Number(match[2]);
+      }
+      const element = DATA_MAP.find(item => item.atomicNumber === atomicNumber);
+      return element?.symbol[position - 1]?.toUpperCase() || "?";
+    }
+    function decV2(token) {
+      if (token === "0.0" || token === `0.0${SUPER[0]}`) return "Q";
+      let match = token.match(/^(\d+)([₁₂])?\.(\d+)([⁰¹²³⁴⁵⁶⁷⁸⁹])?$/);
+      let group;
+      let period;
+      let position;
+      if (match) {
+        group = Number(match[1]);
+        position = match[2] ? Number(SUB_TO_NUMBER[match[2]]) : 0;
+        period = Number(match[3]);
+        if (match[4] && Number(SUPER_TO_NUMBER[match[4]]) !== period) return "?";
+      } else {
+        match = token.match(/^(\d+)\.(\d+)(?:\.([012]))?$/);
+        if (!match) return "?";
+        group = Number(match[1]);
+        period = Number(match[2]);
+        position = Number(match[3] || 0);
+      }
+      const element = DATA_MAP.find(item => item.group === group && item.period === period);
+      return element?.symbol[position === 2 ? 1 : 0]?.toUpperCase() || "?";
+    }
+    function decV3(token) {
+      if (token === "0.0.0" || token === `0.0${SUB[0]}`) return "Q";
+      let match = token.match(/^(\d+)\.([₀-₉]+)([¹²])?$/);
+      let period;
+      let group;
+      let position;
+      if (match) {
+        period = Number(match[1]);
+        group = Number([...match[2]].map(char => SUB_TO_NUMBER[char]).join(""));
+        position = match[3] ? Number(SUPER_TO_NUMBER[match[3]]) : 0;
+      } else {
+        match = token.match(/^(\d+)\.(\d+)\.([012])$/);
+        if (!match) return "?";
+        period = Number(match[1]);
+        group = Number(match[2]);
+        position = Number(match[3]);
+      }
+      const element = DATA_MAP.find(item => item.period === period && item.group === group);
+      return element?.symbol[position === 2 ? 1 : 0]?.toUpperCase() || "?";
     }
     function decodeCode(text, protocol) {
-      const tokens = text.trim().split(/\s+/);
-      const output = [];
-      for (const token of tokens) {
-        if (token === "/" || token === "|") { output.push(" "); continue; }
-        if (protocol===1 && token==="0.1" || protocol===2 && token===`0.0${SUPER[0]}` || protocol===3 && token===`0.0${SUB[0]}`) { output.push("Q"); continue; }
-        let element;
-        let position;
-        if (protocol === 1) {
-          const match = token.match(/^(\d{1,3})[.:/-]([12])$/);
-          if (match) {
-            element = ELEMENTS.find(item => item.number === Number(match[1]));
-            position = Number(match[2]);
-          } else {
-            const number = Number(token);
-            element = ELEMENTS.find(item => item.number === number);
-            position = 1;
-          }
-        } else {
-          const digits = token.match(/\d+/g) || [];
-          if (protocol === 2) {
-            const group = Number(digits[0]);
-            const period = Number(digits[1]);
-            position = Number(digits[2] || findPositionFromUnicode(token) || 1);
-            element = ELEMENTS.find(item => item.group === group && item.period === period);
-          } else {
-            const period = Number(digits[0]);
-            const group = Number(digits[1]);
-            position = Number(digits[2] || findPositionFromUnicode(token) || 1);
-            element = ELEMENTS.find(item => item.period === period && item.group === group);
-          }
-        }
-        if (!element || ![1,2].includes(position) || !element.symbol[position-1]) { output.push("?"); continue; }
-        output.push(element.symbol[position-1].toUpperCase());
-      }
-      return output.join("").replace(/J/g,"I");
-    }
-    function findPositionFromUnicode(token) {
-      const chars = [...token];
-      const found = chars.find(char => Object.values(SUPER).includes(char) || Object.values(SUB).includes(char));
-      if (!found) return null;
-      return Number(Object.keys(SUPER).find(key => SUPER[key] === found) || Object.keys(SUB).find(key => SUB[key] === found));
+      const decoder = { 1:decV1, 2:decV2, 3:decV3 }[protocol];
+      if (!decoder) return "?";
+      return String(text).trim().split(/\s+/).map(token => token === "/" || token === "|" ? " " : decoder(token)).join("");
     }
     function notify(message, type = "info") {
       const root = document.getElementById("toast-root");
@@ -557,14 +587,14 @@
     }
     function renderPeriodicTable() {
       const placements = new Map();
-      ELEMENTS.forEach(element => placements.set(`${element.period}-${element.group}`,element));
+      DATA_MAP.forEach(element => placements.set(`${element.period}-${element.group}`,element));
       let html = "";
       for (let period=1;period<=9;period++) {
         for (let group=1;group<=18;group++) {
           const element = placements.get(`${period}-${group}`);
           if (!element) { html += `<div aria-hidden="true"></div>`; continue; }
-          html += `<button class="element-cell ${period>=8?"fblock":""}" data-element="${element.number}" title="${escapeHtml(element.name)} · ${element.symbol} · grupa ${element.group}, okres ${element.period}">
-            <span class="number">${element.number}</span><span class="symbol">${element.symbol}</span><span class="name">${escapeHtml(element.name)}</span></button>`;
+          html += `<button class="element-cell ${period>=8?"fblock":""}" data-element="${element.atomicNumber}" title="${escapeHtml(element.name)} · ${element.symbol} · grupa ${element.group}, okres ${element.period}">
+            <span class="number">${element.atomicNumber}</span><span class="symbol">${element.symbol}</span><span class="name">${escapeHtml(element.name)}</span></button>`;
         }
       }
       return html;
@@ -652,7 +682,7 @@
       document.querySelectorAll("[data-action]").forEach(button=>button.addEventListener("click",()=>handleAction(button.dataset.action,button)));
       document.querySelectorAll("[data-history-filter]").forEach(button=>button.addEventListener("click",()=>{historyFilter=button.dataset.historyFilter;render();}));
       document.querySelectorAll("[data-history-copy]").forEach(button=>button.addEventListener("click",()=>copyText(button.dataset.historyCopy)));
-      document.querySelectorAll("[data-element]").forEach(button=>button.addEventListener("click",()=>{const element=ELEMENTS.find(item=>item.number===Number(button.dataset.element));if(element)notify(`${element.name} (${element.symbol}) · liczba atomowa ${element.number} · grupa ${element.group}, okres ${element.period}`);}));
+      document.querySelectorAll("[data-element]").forEach(button=>button.addEventListener("click",()=>{const element=DATA_MAP.find(item=>item.atomicNumber===Number(button.dataset.element));if(element)notify(`${element.name} (${element.symbol}) · liczba atomowa ${element.atomicNumber} · grupa ${element.group}, okres ${element.period}`);}));
       document.querySelectorAll("[data-delete-comment]").forEach(button=>button.addEventListener("click",()=>{state.comments=state.comments.filter(item=>item.id!==button.dataset.deleteComment);saveState();render();}));
       document.querySelectorAll("[data-user-role]").forEach(select=>select.addEventListener("change",()=>{const target=state.users.find(item=>item.id===select.dataset.userRole);if(!target)return;target.role=select.value;saveState();notify(`Zmieniono rolę: ${target.name}`);render();}));
       document.querySelectorAll("[data-create-test]").forEach(button=>button.addEventListener("click",()=>createTestAccount(button.dataset.createTest)));
