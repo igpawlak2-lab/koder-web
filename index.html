@@ -373,6 +373,12 @@
       root.appendChild(toast);
       setTimeout(() => toast.remove(), 3200);
     }
+    function normalizeAccountCode(value) {
+      return String(value || "").normalize("NFC").trim().toLocaleLowerCase("pl-PL");
+    }
+    function getAccountIdentifier(user) {
+      return user?.accountCode || user?.email || "";
+    }
     function getVisualSettings() {
       const user = currentUser();
       const savedPreset = user?.visual_preset || state.preferences.visualPreset || BACKGROUND_PRESETS[state.preferences.background] || "ciemna";
@@ -624,7 +630,7 @@
     function renderAdmin() {
       const users=state.users;
       const roleOptions=["użytkownik","VIP","moderator","admin","admin2"];
-      const userRows=users.map(user=>`<div class="history-row"><div style="min-width:0;flex:1;"><div style="font-size:12px;font-weight:700;">${escapeHtml(user.name)} <span class="pill">${escapeHtml(user.role)}</span></div><div class="muted" style="font-size:9px;margin-top:4px;">${escapeHtml(user.email)} · ${user.testExpiresAt?"konto testowe":"konto stałe"}</div></div><select class="select" data-user-role="${user.id}" style="width:auto;padding:7px;font-size:10px;">${roleOptions.map(role=>`<option value="${role}" ${role===user.role?"selected":""}>${role}</option>`).join("")}</select></div>`).join("");
+      const userRows=users.map(user=>`<div class="history-row"><div style="min-width:0;flex:1;"><div style="font-size:12px;font-weight:700;">${escapeHtml(user.name)} <span class="pill">${escapeHtml(user.role)}</span></div><div class="muted" style="font-size:9px;margin-top:4px;">${escapeHtml(getAccountIdentifier(user))} · ${user.testExpiresAt?"konto testowe":"konto stałe"}</div></div><select class="select" data-user-role="${user.id}" style="width:auto;padding:7px;font-size:10px;">${roleOptions.map(role=>`<option value="${role}" ${role===user.role?"selected":""}>${role}</option>`).join("")}</select></div>`).join("");
       return `<div class="eyebrow">Kontrola i moderacja</div><h1 style="font-size:29px;letter-spacing:-.04em;margin:8px 0 5px;">Panel administracyjny</h1><p class="muted" style="font-size:12px;margin:0 0 18px;">Zarządzaj kontami, komunikatem i trybami testowymi.</p>
         <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:9px;margin-bottom:15px;"><div class="stat-card"><div class="muted" style="font-size:10px;">Użytkownicy</div><div style="font-size:20px;font-weight:800;margin-top:5px;">${users.length}</div></div><div class="stat-card"><div class="muted" style="font-size:10px;">Komentarze</div><div style="font-size:20px;font-weight:800;margin-top:5px;">${state.comments.filter(x=>x.type==="comment").length}</div></div><div class="stat-card"><div class="muted" style="font-size:10px;">Zgłoszenia</div><div style="font-size:20px;font-weight:800;margin-top:5px;">${state.supportMessages.length}</div></div></div>
         <div class="card" style="padding:16px;margin-bottom:13px;"><div style="font-size:13px;font-weight:800;margin-bottom:10px;">Komunikat dla wszystkich</div><textarea class="textarea" id="announcement-input" style="min-height:75px;" placeholder="Wiadomość widoczna u góry aplikacji...">${escapeHtml(state.announcement||"")}</textarea><button class="btn btn-primary btn-small" data-action="save-announcement" style="margin-top:9px;">${icon("megaphone",13)} Zapisz komunikat</button></div>
@@ -725,7 +731,7 @@
     function closeModal() {document.getElementById("overlay-root").innerHTML="";}
     function openAuth(mode) {
       if(mode==="reset") {
-        openModal(`<div style="display:flex;justify-content:space-between;align-items:center;"><div><div class="eyebrow">Odzyskiwanie dostępu</div><h2 style="font-size:20px;margin:5px 0 0;">Zresetuj hasło</h2></div><button class="btn btn-secondary btn-small" data-close-modal>${icon("x",14)}</button></div><p class="muted" style="font-size:11px;line-height:1.6;">Podaj e-mail i osobisty kod bezpieczeństwa ustawiony podczas rejestracji.</p><label class="label" for="emergency-email">Adres e-mail</label><input id="emergency-email" class="input" type="email" placeholder="ty@przyklad.pl"><label class="label" for="emergency-code" style="margin-top:11px;">Kod bezpieczeństwa</label><input id="emergency-code" class="input" placeholder="Twój osobisty kod"><div style="display:flex;gap:8px;margin-top:13px;"><button class="btn btn-primary btn-small" data-action="emergency-unlock">${icon("key-round",13)} Zweryfikuj i odzyskaj</button><button class="btn btn-secondary btn-small" data-action="back-to-login">Powrót</button></div><div class="muted" style="font-size:9px;line-height:1.55;margin-top:13px;">Odzyskiwanie działa lokalnie i wymaga kodu bezpieczeństwa.</div>`);
+        openModal(`<div style="display:flex;justify-content:space-between;align-items:center;"><div><div class="eyebrow">Odzyskiwanie dostępu</div><h2 style="font-size:20px;margin:5px 0 0;">Zresetuj hasło</h2></div><button class="btn btn-secondary btn-small" data-close-modal>${icon("x",14)}</button></div><p class="muted" style="font-size:11px;line-height:1.6;">Podaj kod konta (lub wcześniejszy e-mail) i osobisty kod bezpieczeństwa ustawiony podczas rejestracji.</p><label class="label" for="emergency-account-code">Kod konta lub e-mail</label><input id="emergency-account-code" class="input" placeholder="np. admin2, Ignacy, Małpa"><label class="label" for="emergency-code" style="margin-top:11px;">Kod bezpieczeństwa</label><input id="emergency-code" class="input" placeholder="Twój osobisty kod"><div style="display:flex;gap:8px;margin-top:13px;"><button class="btn btn-primary btn-small" data-action="emergency-unlock">${icon("key-round",13)} Zweryfikuj i odzyskaj</button><button class="btn btn-secondary btn-small" data-action="back-to-login">Powrót</button></div><div class="muted" style="font-size:9px;line-height:1.55;margin-top:13px;">Odzyskiwanie działa lokalnie i wymaga kodu bezpieczeństwa.</div>`);
         document.querySelector("[data-action='back-to-login']").addEventListener("click",()=>openAuth("login"));
         return;
       }
@@ -734,7 +740,7 @@
         <p class="muted" style="font-size:11px;line-height:1.6;margin:0 0 16px;">${register?"Załóż lokalne konto KODER, aby zapisywać historię i korzystać z funkcji społeczności.":"Zaloguj się do konta zapisanego w tej przeglądarce."}</p>
         <form id="auth-form" style="display:grid;gap:12px;">
           ${register?`<div><label class="label" for="auth-name">Nazwa użytkownika</label><input id="auth-name" class="input" maxlength="32" required minlength="2" placeholder="np. Chemiczka"></div>`:""}
-          <div><label class="label" for="auth-email">Adres e-mail</label><input id="auth-email" class="input" type="email" required autocomplete="email" placeholder="ty@przyklad.pl"></div>
+          <div><label class="label" for="auth-account-code">Kod konta${register?"":" lub e-mail"}</label><input id="auth-account-code" class="input" type="text" required autocomplete="username" placeholder="${register?"Wybierz dowolny, unikalny kod":"Kod konta lub wcześniejszy e-mail"}">${register?`<div class="muted" style="font-size:9px;margin-top:5px;">Kod musi być unikalny. Możesz użyć liter, polskich znaków i spacji.</div>`:""}</div>
           <div><label class="label" for="auth-password">Hasło</label><input id="auth-password" class="input" type="password" required minlength="${register?8:1}" autocomplete="${register?"new-password":"current-password"}" placeholder="${register?"Minimum 8 znaków":"Twoje hasło"}"></div>
           ${register?`<div><label class="label" for="auth-security">Osobisty kod bezpieczeństwa</label><input id="auth-security" class="input" required minlength="4" maxlength="24" placeholder="Min. 4 znaki"><div class="muted" style="font-size:9px;margin-top:5px;">Użyj go do odzyskiwania dostępu. Zachowaj go w bezpiecznym miejscu.</div></div>`:`<button type="button" class="btn btn-secondary btn-small" data-action="forgot-password" style="justify-self:start;">Nie pamiętasz hasła?</button>`}
           <button class="btn btn-primary" type="submit" style="width:100%;margin-top:3px;">${register?"Utwórz konto":"Zaloguj się"} ${icon(register?"user-plus":"arrow-right",15)}</button>
@@ -748,31 +754,35 @@
     }
     function registerUser() {
       const name=document.getElementById("auth-name").value.trim();
-      const email=document.getElementById("auth-email").value.trim().toLowerCase();
+      const accountCode=document.getElementById("auth-account-code").value.trim();
+      const normalizedCode=normalizeAccountCode(accountCode);
       const password=document.getElementById("auth-password").value;
       const securityCode=document.getElementById("auth-security").value.trim();
-      if(state.users.some(user=>user.email===email)){notify("Konto z tym adresem już istnieje.","error");return;}
-      if(name.length<2||password.length<8||securityCode.length<4){notify("Sprawdź wymagane pola formularza.","error");return;}
+      if(!normalizedCode){notify("Podaj niepusty kod konta.","error");return;}
+      if(state.users.some(user=>normalizeAccountCode(getAccountIdentifier(user))===normalizedCode)){notify("Ten kod konta jest już używany.","error");return;}
+      if(name.length<2||password.length<8||securityCode.length<4){notify("Sprawdź wymagane pola formularza. Hasło musi mieć co najmniej 8 znaków.","error");return;}
       const visual=getVisualSettings();
-      const user={id:id(),name,email,password,securityCode,role:state.users.length===0?"admin":"użytkownik",history:[],notepad:"",visual_preset:visual.preset,theme_color:visual.theme,bg_color:visual.background,clear_btn_color:visual.button,createdAt:Date.now()};
+      const user={id:id(),name,accountCode,password,securityCode,role:state.users.length===0?"admin":"użytkownik",history:[],notepad:"",visual_preset:visual.preset,theme_color:visual.theme,bg_color:visual.background,clear_btn_color:visual.button,createdAt:Date.now()};
       state.users.push(user);sessionStorage.setItem(SESSION_KEY,user.id);state.loginEvents.push({userId:user.id,type:"register",createdAt:Date.now()});saveState();closeModal();render();notify(state.users.length===1?"Konto utworzone. Otrzymujesz rolę administratora.":"Konto utworzone. Witaj w KODER!");
     }
     function loginUser() {
-      const email=document.getElementById("auth-email").value.trim().toLowerCase();
+      const accountCode=document.getElementById("auth-account-code").value.trim();
+      const normalizedCode=normalizeAccountCode(accountCode);
       const password=document.getElementById("auth-password").value;
-      const user=state.users.find(item=>item.email===email&&item.password===password);
-      if(!user){notify("Nieprawidłowy e-mail lub hasło.","error");return;}
+      if(!normalizedCode){notify("Podaj kod konta.","error");return;}
+      const user=state.users.find(item=>normalizeAccountCode(getAccountIdentifier(item))===normalizedCode&&item.password===password);
+      if(!user){notify("Nieprawidłowy kod konta lub hasło.","error");return;}
       if(user.testExpiresAt&&user.testExpiresAt<Date.now()){state.users=state.users.filter(item=>item.id!==user.id);saveState();notify("To konto testowe wygasło.","error");return;}
       sessionStorage.setItem(SESSION_KEY,user.id);state.roleEmulation=null;state.loginEvents.push({userId:user.id,type:"login",createdAt:Date.now()});state.loginEvents=state.loginEvents.slice(-100);saveState();closeModal();render();notify(`Witaj ponownie, ${user.name}!`);
     }
     function createTestAccount(role) {
       if(!isAdmin())return;
-      const testUser={id:id(),name:`Test ${role}`,email:`test-${role}-${Date.now()}@koder.local`,password:"koder-test",securityCode:"test2026",role,history:[],notepad:"",createdAt:Date.now(),testExpiresAt:Date.now()+TEST_ACCOUNT_TTL};
+      const testUser={id:id(),name:`Test ${role}`,accountCode:`test-${role}-${Date.now()}`,password:"koder-test",securityCode:"test2026",role,history:[],notepad:"",createdAt:Date.now(),testExpiresAt:Date.now()+TEST_ACCOUNT_TTL};
       state.users.push(testUser);saveState();notify(`Utworzono konto ${role}, ważne przez 20 minut.`);render();
     }
     function securityModal() {
       const users=state.users;
-      return `<div style="display:flex;justify-content:space-between;align-items:center;"><div><div class="eyebrow">Awaryjny dostęp</div><h2 style="font-size:20px;margin:5px 0 0;">Kody bezpieczeństwa</h2></div><button class="btn btn-secondary btn-small" data-close-modal>${icon("x",14)}</button></div><p class="muted" style="font-size:10px;line-height:1.6;">Narzędzia dostępne dla administratorów bieżącej aplikacji lokalnej.</p><div class="scroll-list" style="display:grid;gap:8px;">${users.length?users.map(user=>`<div class="comment"><div style="font-size:11px;font-weight:700;">${escapeHtml(user.name)} · ${escapeHtml(user.role)}</div><div class="muted" style="font-size:10px;margin-top:5px;">Kod: <b>${escapeHtml(user.securityCode||"nie ustawiono")}</b></div></div>`).join(""):`<div class="muted" style="font-size:11px;">Brak użytkowników.</div>`}</div><hr style="border:0;border-top:1px solid var(--line);margin:16px 0;"><div style="font-size:12px;font-weight:800;margin-bottom:8px;">Odzyskaj konto</div><label class="label" for="emergency-email">E-mail</label><input id="emergency-email" class="input" type="email" placeholder="adres e-mail"><label class="label" for="emergency-code" style="margin-top:10px;">Kod bezpieczeństwa</label><input id="emergency-code" class="input" placeholder="Twój osobisty kod"><button class="btn btn-primary btn-small" data-action="emergency-unlock" style="margin-top:10px;">Otwórz formularz odzyskiwania</button>`;
+      return `<div style="display:flex;justify-content:space-between;align-items:center;"><div><div class="eyebrow">Awaryjny dostęp</div><h2 style="font-size:20px;margin:5px 0 0;">Kody bezpieczeństwa</h2></div><button class="btn btn-secondary btn-small" data-close-modal>${icon("x",14)}</button></div><p class="muted" style="font-size:10px;line-height:1.6;">Narzędzia dostępne dla administratorów bieżącej aplikacji lokalnej.</p><div class="scroll-list" style="display:grid;gap:8px;">${users.length?users.map(user=>`<div class="comment"><div style="font-size:11px;font-weight:700;">${escapeHtml(user.name)} · ${escapeHtml(user.role)}</div><div class="muted" style="font-size:10px;margin-top:5px;">Kod: <b>${escapeHtml(user.securityCode||"nie ustawiono")}</b></div></div>`).join(""):`<div class="muted" style="font-size:11px;">Brak użytkowników.</div>`}</div><hr style="border:0;border-top:1px solid var(--line);margin:16px 0;"><div style="font-size:12px;font-weight:800;margin-bottom:8px;">Odzyskaj konto</div><label class="label" for="emergency-account-code">Kod konta lub e-mail</label><input id="emergency-account-code" class="input" placeholder="Kod konta"><label class="label" for="emergency-code" style="margin-top:10px;">Kod bezpieczeństwa</label><input id="emergency-code" class="input" placeholder="Twój osobisty kod"><button class="btn btn-primary btn-small" data-action="emergency-unlock" style="margin-top:10px;">Otwórz formularz odzyskiwania</button>`;
     }
     function supportReplyModal(threadId) {
       return `<div style="display:flex;justify-content:space-between;align-items:center;"><div><div class="eyebrow">Centrum pomocy</div><h2 style="font-size:20px;margin:5px 0 0;">Odpowiedz użytkownikowi</h2></div><button class="btn btn-secondary btn-small" data-close-modal>${icon("x",14)}</button></div><textarea class="textarea" id="support-reply-input" style="margin-top:15px;" placeholder="Napisz odpowiedź..."></textarea><button class="btn btn-primary btn-small" data-action="submit-support-reply" data-thread="${escapeHtml(threadId)}" style="margin-top:10px;">${icon("send",13)} Wyślij odpowiedź</button>`;
@@ -793,9 +803,10 @@
       }
       const unlock=event.target.closest("[data-action='emergency-unlock']");
       if(unlock) {
-        const email=document.getElementById("emergency-email").value.trim().toLowerCase();
+        const accountCode=document.getElementById("emergency-account-code").value.trim();
+        const normalizedCode=normalizeAccountCode(accountCode);
         const code=document.getElementById("emergency-code").value.trim();
-        const user=state.users.find(item=>item.email===email&&item.securityCode===code);
+        const user=state.users.find(item=>normalizeAccountCode(getAccountIdentifier(item))===normalizedCode&&item.securityCode===code);
         if(!user)return notify("Nie znaleziono konta lub kod jest nieprawidłowy.","error");
         openModal(`<div class="eyebrow">Odzyskiwanie konta</div><h2 style="font-size:20px;margin:6px 0 12px;">Ustaw nowe hasło</h2><label class="label" for="reset-new-password">Nowe hasło (min. 8 znaków)</label><input class="input" type="password" id="reset-new-password" minlength="8"><button class="btn btn-primary btn-small" data-action="complete-reset" data-user="${user.id}" style="margin-top:12px;">Zapisz nowe hasło</button>`);
       }
